@@ -48,6 +48,7 @@ h2{font-size:clamp(28px,4vw,40px);font-weight:600;letter-spacing:-.01em;margin:0
 .split{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:center}
 .split.rev{grid-template-columns:1.25fr 1fr}
 .split img{width:100%;border-radius:20px;border:1px solid var(--line);display:block}
+.split picture{display:block}
 ul.check{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
 ul.check li{display:flex;gap:10px;color:var(--ink2)}
 ul.check li:before{content:"✓";color:var(--good);font-weight:600}
@@ -70,13 +71,15 @@ summary{cursor:pointer;font-weight:500;font-size:16.5px}
 details p{color:var(--ink2);margin:10px 0 0}
 .final{text-align:center;background:linear-gradient(180deg,var(--card),#0f1830);border:1px solid var(--line);border-radius:30px;padding:60px 24px;margin-top:90px}
 footer{color:var(--ink2);font-size:14px;padding:50px 0;display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
-@media (max-width:820px){.split,.split.rev{grid-template-columns:1fr}.split.rev .txt{order:-1}nav a.l{display:none}}
+@media (max-width:820px){.hero{padding-top:36px}.lead{font-size:17px}section{padding-top:64px}.split picture{max-width:340px;margin:0 auto}.shot{max-width:360px;border-radius:22px}.split,.split.rev{grid-template-columns:1fr}.split.rev .txt{order:-1}nav a.l{display:none}}
 
 /* ---------- animações ---------- */
-body{overflow-x:hidden}
-.glow{position:absolute;left:50%;top:-180px;width:1100px;height:720px;transform:translateX(-50%);pointer-events:none;z-index:-1;
+html,body{overflow-x:hidden}
+@supports (overflow:clip){html,body{overflow-x:clip}}
+.hero{overflow-x:clip}
+.glow{position:absolute;left:50%;top:-180px;width:min(1100px,150vw);height:720px;transform:translateX(-50%);pointer-events:none;z-index:-1;
   background:radial-gradient(closest-side,rgba(47,107,255,.32),rgba(47,107,255,0) 70%);filter:blur(10px);animation:breathe 7s ease-in-out infinite}
-.glow.b{top:-60px;left:30%;width:600px;height:500px;background:radial-gradient(closest-side,rgba(152,135,239,.22),transparent 70%);animation-duration:9s;animation-delay:-3s}
+.glow.b{top:-60px;left:30%;width:min(600px,90vw);height:500px;background:radial-gradient(closest-side,rgba(152,135,239,.22),transparent 70%);animation-duration:9s;animation-delay:-3s}
 .hero{position:relative;isolation:isolate}
 @keyframes breathe{0%,100%{opacity:.75;transform:translateX(-50%) scale(1)}50%{opacity:1;transform:translateX(-50%) scale(1.08)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
@@ -133,7 +136,7 @@ details[open] p{animation:fadeUp .35s ease both}
       <a class="btn white" href="demo.html">Ver demonstração</a>
     </div>
     <p class="req">Windows 10 ou 11 · Python 3.9+ · nenhuma outra instalação</p>
-    <div class="shot-wrap"><div class="shot"><img src="img/visao-geral.png" alt="Visão geral do dashboard: espaço usado, quanto dá para liberar, espaço por categoria e programas que mais ocupam" width="1440" height="960"></div></div>
+    <div class="shot-wrap"><div class="shot"><picture><source media="(max-width:760px)" srcset="img/m-visao-geral.png"><img src="img/visao-geral.png" alt="Visão geral do dashboard: espaço usado, quanto dá para liberar, espaço por categoria e programas que mais ocupam" width="1440" height="960"></picture></div></div>
   </header>
 
   <section id="recursos">
@@ -160,13 +163,13 @@ details[open] p{animation:fadeUp .35s ease both}
           <li>Encontre sobras de programas que você já tirou</li>
         </ul>
       </div>
-      <img src="img/programa-detalhe.png" alt="Detalhe do Fortnite com as duas pastas que ele ocupa">
+      <picture><source media="(max-width:760px)" srcset="img/m-programas.png"><img src="img/programa-detalhe.png" alt="Detalhe do Fortnite com as duas pastas que ele ocupa"></picture>
     </div>
   </section>
 
   <section>
     <div class="split rev">
-      <img src="img/limpeza.png" alt="Tela de limpeza com sugestões de cache e quanto pode ser liberado">
+      <picture><source media="(max-width:760px)" srcset="img/m-limpeza.png"><img src="img/limpeza.png" alt="Tela de limpeza com sugestões de cache e quanto pode ser liberado"></picture>
       <div class="txt">
         <h2>Sugestões que não quebram nada</h2>
         <p class="sub" style="margin:0">As regras foram revisadas para não confundir lixo com coisas importantes.</p>
@@ -230,7 +233,7 @@ python analisador.py --relatorio r.html      # só um relatório HTML, sem açõ
 (function(){
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // revela os blocos ao rolar
-  var els = document.querySelectorAll('section h2, section .sub, .card, .step, .split > img, .split .txt, details, pre, .final');
+  var els = document.querySelectorAll('section h2, section .sub, .card, .step, .split > picture, .split .txt, details, pre, .final');
   if(!reduce && 'IntersectionObserver' in window){
     var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); var t = e.target; setTimeout(function(){ t.style.transitionDelay = ''; }, 1300); } }); }, {threshold:.15, rootMargin:'0px 0px -40px 0px'});
     els.forEach(function(el){
