@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analisador de Armazenamento · descubra o que está enchendo seu disco</title>
+<meta name="description" content="Programa gratuito e open source para Windows: mostra o que ocupa espaço no disco, soma todas as pastas de cada jogo e programa, sugere o que pode ser apagado com segurança e move arquivos para o Google Drive.">
+<meta property="og:title" content="Analisador de Armazenamento">
+<meta property="og:description" content="Descubra o que está enchendo seu disco no Windows, limpe com segurança e mova arquivos para o Google Drive. Gratuito e open source.">
+<meta property="og:image" content="img/visao-geral.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#08080a;--card:#161618;--card2:#222226;--ink:#f3f3f5;--ink2:#9a9aa3;--line:rgba(255,255,255,.08);--acc:#2f6bff;--good:#53c556;--warn:#fbb315}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Outfit,"Segoe UI",system-ui,sans-serif}
+a{color:inherit}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;gap:22px;padding:22px 0}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;text-decoration:none;margin-right:auto}
+nav a.l{color:var(--ink2);text-decoration:none;font-size:15px}
+nav a.l:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:9px;border-radius:14px;padding:13px 20px;font-weight:500;text-decoration:none;font-size:15px;border:0;transition:transform .15s,opacity .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.acc{background:var(--acc);color:#fff}
+.btn.white{background:var(--ink);color:var(--bg)}
+.btn.ghost{background:var(--card2);color:var(--ink)}
+.hero{padding:70px 0 40px;text-align:center}
+.tag{display:inline-flex;gap:8px;align-items:center;background:var(--card2);color:var(--ink2);border-radius:20px;padding:6px 14px;font-size:13px;margin-bottom:22px}
+.tag b{color:var(--good);font-weight:500}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.05;font-weight:600;letter-spacing:-.02em;margin:0 auto;max-width:900px}
+h1 span{color:var(--acc)}
+.lead{color:var(--ink2);font-size:19px;max-width:700px;margin:22px auto 32px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.req{color:var(--ink2);font-size:13px;margin-top:16px}
+.shot{margin:56px auto 0;border-radius:26px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 90px rgba(47,107,255,.18);max-width:1160px}
+.shot img{display:block;width:100%;height:auto}
+section{padding:90px 0 0}
+h2{font-size:clamp(28px,4vw,40px);font-weight:600;letter-spacing:-.01em;margin:0 0 10px}
+.sub{color:var(--ink2);max-width:680px;margin:0 0 36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border-radius:22px;padding:24px;border:1px solid var(--line)}
+.card h3{margin:14px 0 6px;font-size:18px;font-weight:500}
+.card p{margin:0;color:var(--ink2);font-size:15px}
+.ico{width:44px;height:44px;border-radius:14px;background:var(--card2);display:grid;place-items:center;color:var(--acc)}
+.split{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:center}
+.split.rev{grid-template-columns:1.25fr 1fr}
+.split img{width:100%;border-radius:20px;border:1px solid var(--line);display:block}
+ul.check{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
+ul.check li{display:flex;gap:10px;color:var(--ink2)}
+ul.check li:before{content:"✓";color:var(--good);font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:3px 10px;border-radius:20px}
+.badge.g{background:rgba(83,197,86,.15);color:var(--good)}
+.badge.w{background:rgba(251,179,21,.14);color:var(--warn)}
+.badge.n{background:var(--card2);color:var(--ink2)}
+.steps{counter-reset:s;display:grid;gap:14px}
+.step{display:grid;grid-template-columns:48px 1fr;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.step:before{counter-increment:s;content:counter(s);width:48px;height:48px;border-radius:15px;background:var(--acc);display:grid;place-items:center;font-weight:600;font-size:20px}
+.step>div{min-width:0}
+.step code{word-break:break-all}
+.step h3{margin:0 0 4px;font-size:17px;font-weight:500}
+.step p{margin:0;color:var(--ink2);font-size:15px}
+code{font-family:Consolas,ui-monospace,monospace;font-size:13.5px;background:var(--card2);padding:2px 7px;border-radius:7px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;overflow:auto;font-size:13.5px;margin:12px 0 0}
+pre code{background:none;padding:0}
+details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:500;font-size:16.5px}
+details p{color:var(--ink2);margin:10px 0 0}
+.final{text-align:center;background:linear-gradient(180deg,var(--card),#0f1830);border:1px solid var(--line);border-radius:30px;padding:60px 24px;margin-top:90px}
+footer{color:var(--ink2);font-size:14px;padding:50px 0;display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
+@media (max-width:820px){.split,.split.rev{grid-template-columns:1fr}.split.rev .txt{order:-1}nav a.l{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7c3-2.6 6 2.6 9 0s6 2.6 9 0M3 12c3-2.6 6 2.6 9 0s6 2.6 9 0M3 17c3-2.6 6 2.6 9 0s6 2.6 9 0"/></svg>Analisador de Armazenamento</a>
+    <a class="l" href="#recursos">Recursos</a>
+    <a class="l" href="#seguranca">Segurança</a>
+    <a class="l" href="#instalar">Como usar</a>
+    <a class="l" href="#faq">Dúvidas</a>
+    <a class="btn ghost" href="https://github.com/AirtonDeodato07/analisador-armazenamento">GitHub</a>
+  </nav>
+
+  <header class="hero">
+    <div class="tag"><b>●</b> Gratuito · open source · roda só no seu computador</div>
+    <h1>Descubra o que está <span>enchendo seu disco</span> e libere espaço sem medo</h1>
+    <p class="lead">Mostra quanto ocupa cada jogo e programa (somando todas as pastas dele), separa o resto por categoria, sugere o que pode ser apagado com segurança e move arquivos grandes para o Google Drive. Tudo num painel no navegador.</p>
+    <div class="cta">
+      <a class="btn acc" href="https://github.com/AirtonDeodato07/analisador-armazenamento/archive/refs/heads/main.zip">⬇ Baixar (.zip)</a>
+      <a class="btn white" href="demo.html">Ver demonstração</a>
+    </div>
+    <p class="req">Windows 10 ou 11 · Python 3.9+ · nenhuma outra instalação</p>
+    <div class="shot"><img src="img/visao-geral.png" alt="Visão geral do dashboard: espaço usado, quanto dá para liberar, espaço por categoria e programas que mais ocupam" width="1440" height="960"></div>
+  </header>
+
+  <section id="recursos">
+    <h2>Tudo que você precisa para entender o seu disco</h2>
+    <p class="sub">Feito para responder rápido: o que está ocupando espaço, o que é lixo e o que é seu.</p>
+    <div class="grid">
+      <div class="card"><div class="ico">🎮</div><h3>Cada programa num lugar só</h3><p>O Fortnite tem pastas em Program Files e no AppData; a NVIDIA espalha 17. O analisador junta tudo e mostra o tamanho real de cada jogo e programa.</p></div>
+      <div class="card"><div class="ico">🧹</div><h3>Limpeza com nível de risco</h3><p>Cache, temporários e logs aparecem como <span class="badge g">Seguro</span>. Downloads antigos e duplicados como <span class="badge w">Revisar</span>. Nada é apagado sem você confirmar.</p></div>
+      <div class="card"><div class="ico">📁</div><h3>Gerenciador de arquivos</h3><p>Navegue pelo disco em lista ou mapa, veja o programa dono de cada pasta, mande para a lixeira, apague de vez ou abra no Explorador.</p></div>
+      <div class="card"><div class="ico">☁️</div><h3>Mover para o Google Drive</h3><p>Envie arquivos grandes para a nuvem. O original só é apagado depois que a cópia é conferida.</p></div>
+      <div class="card"><div class="ico">📊</div><h3>Categorias claras</h3><p>Jogos, programas, sistema, cache, vídeos, imagens, documentos, modelos 3D, código e mais, agrupados e comparados com a análise anterior.</p></div>
+      <div class="card"><div class="ico">⚡</div><h3>Rápido e leve</h3><p>Um disco de 370 GB com 590 mil arquivos é analisado em cerca de 25 segundos. Só Python, sem instalar nada mais.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="split">
+      <div class="txt">
+        <h2>Programas e jogos com o peso real</h2>
+        <p class="sub" style="margin:0">Detecta programas pela Steam, Epic Games, Xbox, pelo registro do Windows e por uma lista de mais de 40 programas conhecidos, e soma instalação, AppData, ProgramData, saves, shaders e cache.</p>
+        <ul class="check">
+          <li>Veja exatamente onde está cada parte</li>
+          <li>Desinstale pelo próprio painel</li>
+          <li>Encontre sobras de programas que você já tirou</li>
+        </ul>
+      </div>
+      <img src="img/programa-detalhe.png" alt="Detalhe do Fortnite com as duas pastas que ele ocupa">
+    </div>
+  </section>
+
+  <section>
+    <div class="split rev">
+      <img src="img/limpeza.png" alt="Tela de limpeza com sugestões de cache e quanto pode ser liberado">
+      <div class="txt">
+        <h2>Sugestões que não quebram nada</h2>
+        <p class="sub" style="margin:0">As regras foram revisadas para não confundir lixo com coisas importantes.</p>
+        <ul class="check">
+          <li>Ignora pastas "cache" que são código de bibliotecas (Python, Node)</li>
+          <li>Não mexe em temporários usados nos últimos 2 dias</li>
+          <li>Diferencia instaladores de apps portáteis em Downloads</li>
+          <li>Duplicados só de fotos, vídeos e documentos (nunca texturas de projetos)</li>
+          <li>Você desmarca o que quiser manter antes de confirmar</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="seguranca">
+    <h2>Seguro por padrão</h2>
+    <p class="sub">É um programa que apaga arquivos, então a segurança vem primeiro.</p>
+    <div class="grid">
+      <div class="card"><h3>🔒 Só no seu computador</h3><p>O painel roda em <code>127.0.0.1</code> com uma chave secreta por sessão. Nenhum dado sai do seu PC (a não ser o que você mandar para o Drive).</p></div>
+      <div class="card"><h3>🛡️ Pastas protegidas</h3><p>Windows, Program Files, raízes de disco, suas pastas pessoais (Documentos, Downloads…), pagefile e hiberfil nunca são apagados. O que está dentro delas você escolhe, item por item.</p></div>
+      <div class="card"><h3>✅ Sempre pergunta</h3><p>Toda ação mostra a lista do que vai sair e o tamanho. O que é para revisar vai para a lixeira, dá para recuperar.</p></div>
+      <div class="card"><h3>☁️ Cópia conferida</h3><p>No envio para o Drive, o original só é apagado depois de conferir a cópia (tamanho ou MD5). A conta Google só tem acesso aos arquivos que o programa enviou.</p></div>
+    </div>
+  </section>
+
+  <section id="instalar">
+    <h2>Como usar</h2>
+    <p class="sub">Três passos, sem instalador.</p>
+    <div class="steps">
+      <div class="step"><div><h3>Instale o Python (se ainda não tiver)</h3><p>Baixe em <a href="https://www.python.org/downloads/">python.org</a> e marque <b>"Add python.exe to PATH"</b> na instalação.</p></div></div>
+      <div class="step"><div><h3>Baixe o analisador</h3><p><a href="https://github.com/AirtonDeodato07/analisador-armazenamento/archive/refs/heads/main.zip">Baixe o .zip</a> e extraia numa pasta, ou use <code>git clone https://github.com/AirtonDeodato07/analisador-armazenamento.git</code>.</p></div></div>
+      <div class="step"><div><h3>Dê dois cliques em <code>Analisar disco C.bat</code></h3><p>O painel abre no navegador em poucos segundos. Deixe a janela preta aberta enquanto usa; feche para encerrar.</p></div></div>
+    </div>
+<pre><code>python analisador.py                         # analisa o disco do sistema
+python analisador.py D:\                     # outro disco
+python analisador.py "C:\Users\Eu\Downloads" # uma pasta
+python analisador.py --relatorio r.html      # só um relatório HTML, sem ações</code></pre>
+  </section>
+
+  <section id="faq">
+    <h2>Dúvidas frequentes</h2>
+    <details><summary>É seguro limpar o que ele marca como "Seguro"?</summary><p>Sim: são caches, temporários e logs que os programas recriam sozinhos. Feche os programas antes. Depois de limpar o cache de shaders da placa de vídeo, os jogos podem demorar um pouco mais para abrir na primeira vez.</p></details>
+    <details><summary>Preciso conectar o Google Drive?</summary><p>Não, é opcional. Se você usa o Google Drive para computador (pasta "Meu Drive"), ele funciona sem configurar nada. Para enviar direto para a conta, siga os 5 passos do <a href="https://github.com/AirtonDeodato07/analisador-armazenamento#google-drive">README</a> para criar uma credencial gratuita.</p></details>
+    <details><summary>Por que algumas pastas aparecem como "sem acesso"?</summary><p>São pastas protegidas do Windows. Rode o <code>.bat</code> como administrador para ler mais delas.</p></details>
+    <details><summary>Funciona no Mac ou Linux?</summary><p>A análise funciona, mas detecção de programas, lixeira e desinstalação são feitas para Windows.</p></details>
+    <details><summary>Meu programa não foi reconhecido. E agora?</summary><p>Adicione-o à lista <code>KNOWN</code> em <code>motor.py</code> ou abra uma <a href="https://github.com/AirtonDeodato07/analisador-armazenamento/issues">issue</a> no GitHub.</p></details>
+  </section>
+
+  <div class="final">
+    <h2>Pronto para liberar espaço?</h2>
+    <p class="sub" style="margin:0 auto 28px">Gratuito, open source e sem cadastro.</p>
+    <div class="cta">
+      <a class="btn acc" href="https://github.com/AirtonDeodato07/analisador-armazenamento/archive/refs/heads/main.zip">⬇ Baixar (.zip)</a>
+      <a class="btn ghost" href="https://github.com/AirtonDeodato07/analisador-armazenamento">Ver no GitHub</a>
+    </div>
+  </div>
+
+  <footer><span>Analisador de Armazenamento · licença MIT</span><span><a href="demo.html">Demonstração</a> · <a href="https://github.com/AirtonDeodato07/analisador-armazenamento">Código-fonte</a> · <a href="https://github.com/AirtonDeodato07/analisador-armazenamento/issues">Reportar problema</a></span></footer>
+</div>
+</body>
+</html>
