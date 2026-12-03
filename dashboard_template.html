@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analisador de Armazenamento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --outer:#1b1b1d;--frame:#08080a;--side:#08080a;--card:#161618;--card2:#222226;--card3:#2b2b30;
+  --ink:#f3f3f5;--ink2:#9a9aa3;--ink3:#6c6c74;--line:rgba(255,255,255,.07);--grid:#2c2c31;--axis:#47474d;
+  --hero:#f4f4f6;--hero-ink:#111113;--hero-ink2:#6a6a72;--acc:#2f6bff;
+  --s0:#6e6e76;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;
+  --bar:#5b8def;
+  --good:#53c556;--good-bg:rgba(83,197,86,.15);--bad:#f07a7b;--bad-bg:rgba(235,98,99,.16);--warn:#fbb315;--warn-bg:rgba(251,179,21,.14);
+  --danger:#dc3c3d;
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset;
+  color-scheme:dark;
+}
+[data-theme=light]{
+  --outer:#dcdfe5;--frame:#f3f4f7;--side:#ffffff;--card:#ffffff;--card2:#f0f1f4;--card3:#e5e7eb;
+  --ink:#141416;--ink2:#62626a;--ink3:#8d8d95;--line:rgba(11,11,11,.08);--grid:#e7e7e7;--axis:#c2c2c2;
+  --hero:#141416;--hero-ink:#f4f4f6;--hero-ink2:#a2a2aa;
+  --s0:#9a9aa2;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;
+  --bar:#3d7bf0;
+  --good:#006c10;--good-bg:rgba(0,138,23,.11);--bad:#c62f30;--bad-bg:rgba(220,60,61,.11);--warn:#8a5a00;--warn-bg:rgba(251,179,21,.2);
+  --shadow:0 1px 2px rgba(0,0,0,.04);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--outer);color:var(--ink);font:14px/1.45 Outfit,"Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+.app{display:flex;max-width:1500px;margin:18px auto;background:var(--frame);border-radius:30px;min-height:calc(100vh - 36px);overflow:hidden}
+/* sidebar */
+.side{width:88px;flex:none;background:var(--side);display:flex;flex-direction:column;align-items:center;padding:22px 0;gap:8px;border-right:1px solid var(--line)}
+.logo{width:44px;height:44px;display:grid;place-items:center;margin-bottom:22px;color:var(--ink)}
+.nav{display:flex;flex-direction:column;gap:10px}
+.nb{position:relative;width:46px;height:46px;border-radius:15px;border:0;background:transparent;color:var(--ink2);display:grid;place-items:center;transition:.15s}
+.nb:hover{background:var(--card2);color:var(--ink)}
+.nb.on{background:var(--ink);color:var(--frame)}
+.nb .lbl{position:absolute;left:58px;top:50%;transform:translateY(-50%);background:var(--card3);color:var(--ink);padding:5px 10px;border-radius:9px;font-size:12px;white-space:nowrap;opacity:0;pointer-events:none;transition:.12s;z-index:5}
+.nb:hover .lbl{opacity:1}
+.nb .dotn{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.side .grow{flex:1}
+.nb.theme{background:var(--card2);color:var(--ink)}
+/* main */
+.main{flex:1;min-width:0;padding:22px 30px 110px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.search{display:flex;align-items:center;gap:9px;background:var(--card2);border-radius:16px;padding:0 14px;height:44px;width:300px;max-width:100%;color:var(--ink2)}
+.search input{border:0;background:transparent;outline:0;flex:1;min-width:0;color:var(--ink)}
+.search input::placeholder{color:var(--ink3)}
+.today{font-weight:500;font-size:13px}
+.top .sp{flex:1}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:26px 0 22px}
+h1{font-size:34px;line-height:1.1;font-weight:600;margin:0;letter-spacing:-.01em}
+.head p{margin:8px 0 0;color:var(--ink2);font-size:14px;max-width:720px}
+.head .path{color:var(--ink);font-weight:500}
+.ctrls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pillbox{background:var(--card2);border-radius:12px;padding:9px 14px;font-size:13px;color:var(--ink2);white-space:nowrap}
+.pillbox b{color:var(--ink);font-weight:500}
+.pillbox.good{background:var(--good-bg);color:var(--good)}
+.pillbox.good b{color:var(--good)}
+.seg{display:inline-flex;background:var(--card2);border-radius:13px;padding:4px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;color:var(--ink2);padding:7px 13px;border-radius:10px;font-size:13px;display:flex;align-items:center;gap:6px}
+.seg button.on{background:var(--ink);color:var(--frame)}
+.seg button:not(.on):hover{color:var(--ink)}
+/* cards */
+.card{background:var(--card);border-radius:24px;padding:20px 22px;box-shadow:var(--shadow);min-width:0;position:relative}
+.ct{display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.ct h2{font-size:18px;font-weight:500;margin:0}
+.ct .sp{flex:1}
+.sub{color:var(--ink2);font-size:12px}
+.arrow{width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--card2);color:var(--ink);flex:none}
+.arrow:hover{background:var(--card3)}
+.arrow.white{background:var(--ink);color:var(--frame)}
+.stack{display:grid;gap:16px}
+/* overview */
+.ov{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.kpis{grid-column:span 5;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.chartc{grid-column:span 7}
+.half{grid-column:span 6}
+.full{grid-column:span 12}
+.kpi{display:flex;flex-direction:column;min-height:170px}
+.kpi .kt{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:14px}
+.kpi .kv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto}
+.kpi strong{font-size:30px;font-weight:500;letter-spacing:-.01em}
+.kpi .sub{margin-top:8px}
+.kpi.hero{background:var(--hero);color:var(--hero-ink)}
+.kpi.hero .sub{color:var(--hero-ink2)}
+.kpi.hero .arrow{background:var(--acc);color:#fff}
+.meter{height:6px;border-radius:3px;background:var(--card3);overflow:hidden;margin-top:10px}
+.meter b{display:block;height:100%;background:var(--bar);border-radius:3px}
+.hero .meter{background:rgba(127,127,127,.25)}
+.bdg{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:3px 8px;border-radius:20px;background:var(--card2);color:var(--ink2);white-space:nowrap}
+.bdg.good{background:var(--good-bg);color:var(--good)}
+.bdg.bad{background:var(--bad-bg);color:var(--bad)}
+.bdg.warn{background:var(--warn-bg);color:var(--warn)}
+.hero .bdg.good{background:var(--good);color:#fff}
+.hero .bdg.bad{background:var(--bad);color:#fff}
+/* vertical bars */
+.vbar{display:flex;flex-direction:column;height:300px}
+.vb-plot{position:relative;flex:1;margin-left:58px}
+.gl{position:absolute;left:0;right:0;border-top:1px dashed var(--grid)}
+.gl.base{border-top:1px solid var(--axis)}
+.gl span{position:absolute;right:calc(100% + 10px);top:-8px;font-size:11px;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.vb-cols{position:absolute;inset:0;display:flex;align-items:flex-end;gap:2%;padding:0 1%}
+.vb-cols .c{flex:1;height:100%;display:flex;align-items:flex-end;position:relative}
+.vb-cols .c b{display:block;width:100%;background:var(--bar);border-radius:12px 12px 4px 4px;min-height:3px;transition:filter .15s}
+.vb-cols .c:hover b{filter:brightness(1.18)}
+.vb-cols .c .val{position:absolute;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--frame);font-size:11px;padding:3px 7px;border-radius:7px;white-space:nowrap;margin-bottom:6px}
+.vb-x{display:flex;gap:2%;padding:8px 1% 0;margin-left:58px}
+.vb-x span{flex:1;text-align:center;font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* donut */
+.donut{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+.donut svg{width:190px;height:190px;flex:none}
+.donut circle.seg{transition:stroke-width .15s}
+.donut circle.seg:hover{stroke-width:30}
+.legend{list-style:none;margin:0;padding:0;display:grid;gap:9px;flex:1;min-width:200px}
+.legend li{display:flex;align-items:center;gap:10px;font-size:13px}
+.legend li span:nth-child(2){flex:1}
+.legend .n{color:var(--ink2);font-variant-numeric:tabular-nums}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+/* rows */
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.frow:last-child{border-bottom:0}
+.fname{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fdir{font-size:12px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Consolas,ui-monospace,monospace}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;background:var(--card2);padding:4px 10px;border-radius:20px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.prow{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(80px,28%) auto;gap:14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:12px}
+.prow:hover{background:var(--card2)}
+.prow:last-child{border-bottom:0}
+/* category cards */
+.group-h{display:flex;align-items:baseline;gap:10px;margin:26px 0 12px}
+.group-h h3{margin:0;font-size:16px;font-weight:500}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.ccard{border:0;background:var(--card);border-radius:22px;padding:0;text-align:left;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s}
+.ccard:hover{transform:translateY(-2px)}
+.cband{padding:10px 16px;font-size:14px;color:#fff;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cband.dk{color:#0b0b0b}
+.cbody{padding:16px 16px 18px}
+.cbody .cv{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cbody strong{font-size:30px;font-weight:500}
+.cbody .sub{display:block;margin-top:6px}
+/* toolbars & tables */
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.toolbar .count{font-size:14px}
+.toolbar .count span{color:var(--ink2)}
+.toolbar .sp{flex:1}
+.tbtn{border:0;background:transparent;display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;font-size:13px;white-space:nowrap;text-decoration:none;color:inherit}
+.tbtn:hover:not(:disabled){background:var(--card2)}
+.tbtn.fill{background:var(--card2)}
+.tbtn.fill:hover:not(:disabled){background:var(--card3)}
+.tbtn.white{background:var(--ink);color:var(--frame);padding:10px 16px}
+.tbtn.white:hover:not(:disabled){background:var(--ink);opacity:.9}
+.tbtn.acc{background:var(--acc);color:#fff}
+.tbtn.acc:hover:not(:disabled){background:var(--acc);opacity:.9}
+.tbtn.danger{background:var(--danger);color:#fff}
+.tbtn.danger:hover:not(:disabled){background:var(--danger);opacity:.9}
+select.tbtn{appearance:none;background:var(--card2);padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--ink2) 50%),linear-gradient(135deg,var(--ink2) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;border:0}
+.chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:20px;padding:6px 12px;font-size:12.5px;display:inline-flex;align-items:center;gap:7px;color:var(--ink2)}
+.chip:hover{color:var(--ink);border-color:var(--ink3)}
+.chip.on{background:var(--card3);color:var(--ink);border-color:transparent}
+.chip .x{opacity:.7}
+.linkbtn{border:0;background:transparent;color:var(--ink2);font-size:12.5px;text-decoration:underline;text-underline-offset:3px;padding:0}
+.fic{width:38px;height:38px;border-radius:10px;background:var(--card2);display:grid;place-items:center;color:var(--ink2);flex:none}
+.fic.dirc{color:var(--bar)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0}
+.tbl th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;font-weight:500;color:var(--ink2);text-align:left;padding:13px 12px;background:var(--card2);white-space:nowrap}
+.tbl th:first-child{border-radius:14px 0 0 14px}
+.tbl th:last-child{border-radius:0 14px 14px 0}
+.tbl td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:color-mix(in srgb,var(--card2) 55%,transparent)}
+.tbl tr.picked td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.tbl .r{text-align:right}
+.tbl .w0{width:1%}
+.tbl tr.click{cursor:pointer}
+.wrap{overflow-x:auto}
+.mini{height:6px;border-radius:3px;background:var(--card2);min-width:70px;overflow:hidden}
+.mini b{display:block;height:100%;border-radius:3px}
+.pager{display:flex;align-items:center;gap:8px;font-size:13px}
+.pager button{width:32px;height:32px;border-radius:10px;border:0;background:var(--card2);display:grid;place-items:center}
+.cbtn{border:0;background:transparent;color:var(--ink2);width:34px;height:34px;border-radius:10px;display:inline-grid;place-items:center}
+.cbtn:hover{background:var(--card2);color:var(--ink)}
+.empty{padding:40px;text-align:center;color:var(--ink2)}
+.ck{width:17px;height:17px;accent-color:var(--acc);cursor:pointer;margin:0;vertical-align:middle}
+.lock{color:var(--ink3);display:inline-grid;place-items:center;width:17px}
+.namebtn{border:0;background:transparent;padding:0;text-align:left;min-width:0;max-width:100%;display:block}
+.namebtn:hover .fname{text-decoration:underline;text-underline-offset:3px}
+/* manager */
+.crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+.crumbs button{border:0;background:var(--card2);padding:6px 11px;border-radius:10px;color:var(--ink2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumbs button:last-child{background:var(--ink);color:var(--frame)}
+.crumbs .s{color:var(--ink3)}
+.pathin{flex:1;min-width:200px}
+.tm{position:relative;height:540px;border-radius:18px;overflow:hidden}
+.tile{position:absolute;border:2px solid var(--card);border-radius:12px;padding:10px 12px;color:#fff;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;transition:filter .12s}
+.tile.drill{cursor:pointer}
+.tile:hover{filter:brightness(1.15)}
+.tile .tn{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .ts{font-size:12px;opacity:.85}
+.tile.loose{background:repeating-linear-gradient(135deg,var(--card2) 0 6px,var(--card3) 6px 12px);color:var(--ink)}
+.tile.other{background:var(--card3);color:var(--ink)}
+/* programs */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.pcard{background:var(--card);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;border:0;text-align:left;transition:transform .15s}
+.pcard:hover{transform:translateY(-2px)}
+.pcard .ph{display:flex;gap:12px;align-items:center;min-width:0}
+.av{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-weight:600;flex:none;color:#fff;font-size:17px}
+.pcard .pn{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard strong{font-size:24px;font-weight:500}
+/* cleanup */
+.hero-clean{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.hero-clean .card strong{font-size:40px;font-weight:500;letter-spacing:-.02em;display:block;margin-top:auto}
+.hero-clean .card{display:flex;flex-direction:column;min-height:160px}
+.rule{padding:0;overflow:hidden}
+.rule-h{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px 20px}
+.rule-h .ri{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card2)}
+.rule-h h3{margin:0 0 3px;font-size:16px;font-weight:500;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rule-h p{margin:0;color:var(--ink2);font-size:13px}
+.rule-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.rule-act .rs{text-align:right;margin-right:6px}
+.rule-act .rs strong{display:block;font-size:22px;font-weight:500}
+.rule-body{border-top:1px solid var(--line);padding:6px 20px 14px;max-height:460px;overflow:auto}
+/* drive */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.steps{margin:10px 0 0;padding-left:20px;color:var(--ink2);font-size:13px;display:grid;gap:6px}
+.steps code,.code{font-family:Consolas,ui-monospace,monospace;font-size:12px;background:var(--card2);padding:2px 6px;border-radius:6px;color:var(--ink);word-break:break-all}
+.job{background:var(--card2);border-radius:16px;padding:14px 16px;display:grid;gap:8px}
+.job .jh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.job ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:12px;color:var(--ink2)}
+.job li{display:flex;gap:8px;justify-content:space-between}
+.job li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Consolas,ui-monospace,monospace}
+/* loading */
+.loading{max-width:560px;margin:12vh auto 0;text-align:center}
+.spin{width:54px;height:54px;border-radius:50%;border:4px solid var(--card3);border-top-color:var(--acc);animation:sp 1s linear infinite;margin:0 auto 22px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.loading .big{font-size:44px;font-weight:500;margin:8px 0}
+.loading .fdir{margin-top:10px}
+/* selection bar */
+#selbar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--frame);border-radius:20px;padding:10px 10px 10px 18px;display:flex;align-items:center;gap:8px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:calc(100vw - 32px);flex-wrap:wrap}
+#selbar[hidden]{display:none}
+#rootsel{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+#selbar .info{font-size:13px;margin-right:6px;white-space:nowrap}
+#selbar .info b{font-size:15px}
+#selbar button{border:0;border-radius:12px;padding:9px 12px;font-size:13px;display:inline-flex;align-items:center;gap:7px;background:color-mix(in srgb,var(--frame) 10%,transparent);color:var(--frame)}
+#selbar button:hover{background:color-mix(in srgb,var(--frame) 18%,transparent)}
+#selbar button.d{background:var(--danger);color:#fff}
+#selbar button.a{background:var(--acc);color:#fff}
+/* modal */
+#modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px}
+#modal[hidden]{display:none}
+.mbox{background:var(--card);border-radius:24px;padding:24px;width:min(600px,100%);max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.mbox h2{margin:0 0 6px;font-size:22px;font-weight:500}
+.mbox p{color:var(--ink2);margin:6px 0}
+.mbox .mlist{list-style:none;padding:0;margin:14px 0;display:grid;gap:6px;max-height:260px;overflow:auto}
+.mbox .mlist li{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;background:var(--card2);padding:8px 10px;border-radius:10px}
+.mbox .mlist li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Consolas,ui-monospace,monospace}
+.mbox .mact{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.opt{display:flex;gap:12px;align-items:flex-start;background:var(--card2);border-radius:14px;padding:12px 14px;margin-top:10px;cursor:pointer}
+.opt input{margin-top:3px}
+.opt b{font-weight:500}
+.warnbox{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:12px;display:flex;gap:8px}
+/* tooltip, toast */
+#tip{position:fixed;z-index:60;pointer-events:none;background:var(--card3);color:var(--ink);padding:8px 11px;border-radius:10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:360px;word-break:break-word}
+#tip b{display:block;font-weight:600;font-size:13px}
+#toast{position:fixed;top:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--frame);padding:10px 18px;border-radius:14px;font-size:13px;z-index:70;max-width:calc(100vw - 32px)}
+@media (max-width:1180px){.kpis,.chartc,.half{grid-column:span 12}.hero-clean{grid-template-columns:1fr 1fr}.hero-clean .card:first-child{grid-column:span 2}}
+@media (max-width:760px){
+  .app{margin:0;border-radius:0;min-height:100vh}
+  .side{position:fixed;bottom:0;left:0;right:0;width:auto;height:68px;flex-direction:row;padding:0 8px;z-index:20;border-right:0;border-top:1px solid var(--line);justify-content:space-around}
+  .side .logo,.side .grow{display:none}
+  .nav{flex-direction:row;gap:2px}
+  .nb{width:40px;height:40px}
+  .nb .lbl{display:none}
+  .main{padding:16px 16px 170px}
+  .search{width:100%}
+  h1{font-size:27px}
+  .kpis{grid-template-columns:1fr}
+  .kpi strong{font-size:26px}
+  .vb-plot,.vb-x{margin-left:46px}
+  .tm{height:420px}
+  .hide-sm{display:none}
+  .hero-clean{grid-template-columns:1fr}.hero-clean .card:first-child{grid-column:auto}
+  .rule-h{grid-template-columns:1fr}.rule-h .ri{display:none}.rule-act{justify-content:flex-start}.rule-act .rs{text-align:left}
+  #selbar{bottom:80px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="logo" id="logo"></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="grow"></div>
+    <button class="nb theme" data-act="theme" id="themeBtn"></button>
+  </aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <div id="view"></div>
+  </div>
+</div>
+<div id="selbar" hidden></div>
+<div id="modal" hidden></div>
+<div id="tip" hidden></div>
+<div id="toast" hidden></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const LIVE = __LIVE__;
+let D = JSON.parse(document.getElementById('data').textContent);
+let TOKEN = '';
+try{
+  const m = location.hash.match(/t=([^&]+)/);
+  if(m){ TOKEN = m[1]; sessionStorage.setItem('aa.t', TOKEN); history.replaceState(null, '', location.pathname); }
+  else TOKEN = sessionStorage.getItem('aa.t') || '';
+}catch(e){}
+
+/* ---------------- helpers */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const U = ['B','KB','MB','GB','TB'];
+function fmt(b){ b = b || 0; let i=0; while(b>=1024 && i<4){ b/=1024; i++ } return b.toLocaleString('pt-BR',{minimumFractionDigits:i?1:0,maximumFractionDigits:i?1:0})+' '+U[i]; }
+function fmtS(b){ b = b || 0; let i=0; while(b>=1024 && i<4){ b/=1024; i++ } const d=(i && b<10)?1:0; return b.toLocaleString('pt-BR',{maximumFractionDigits:d})+' '+U[i]; }
+function fmtParts(b){ const s = fmtS(b).split(' '); return {v:s[0], u:s[1]}; }
+const num = n => (n||0).toLocaleString('pt-BR');
+const pf = v => (v > 0 && v < 0.1) ? '<0,1%' : (v||0).toLocaleString('pt-BR',{maximumFractionDigits: v<10?1:0})+'%';
+let SEP = '\\';
+const base = p => { const s = p.replace(/[\\/]+$/,''); const i = s.lastIndexOf(SEP); return i>=0 ? s.slice(i+1) || p : s; };
+const dirOf = p => { const i = p.lastIndexOf(SEP); return i>0 ? p.slice(0,i) : p; };
+const tip = h => `data-tip="${esc(h)}"`;
+const dateBR = t => new Date(t*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem('aa.'+k); return v==null?d:JSON.parse(v) }catch(e){ return d } },
+  set(k,v){ try{ localStorage.setItem('aa.'+k, JSON.stringify(v)) }catch(e){} }
+};
+async function api(path, body){
+  const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: Object.assign({'X-Token': TOKEN}, body ? {'Content-Type':'application/json'} : {}), body: body ? JSON.stringify(body) : undefined});
+  let j = {}; try{ j = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(j.error || ('Erro ' + r.status));
+  return j;
+}
+
+const I = {
+  logo:'<path d="M3 7c3-2.6 6 2.6 9 0s6 2.6 9 0M3 12c3-2.6 6 2.6 9 0s6 2.6 9 0M3 17c3-2.6 6 2.6 9 0s6 2.6 9 0"/>',
+  overview:'<path d="M21 12.5A9 9 0 1 1 11.5 3v9.5z"/><path d="M15 3.3A9 9 0 0 1 20.7 9H15z"/>',
+  progs:'<rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
+  cats:'<rect x="3.5" y="3.5" width="7" height="7" rx="2.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.5"/>',
+  clean:'<path d="M19 3 11.5 10.5M8.6 9.6l5.8 5.8M3.5 21c0-4.5 2.2-8 5.1-11.4l5.8 5.8C11 18.3 7.8 20.3 3.5 21z"/>',
+  manager:'<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>',
+  files:'<path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  drive:'<path d="M8.5 3.5h7l6 10.5-3.5 6h-12L2.5 14z"/><path d="M8.5 3.5 15 14.5M15.5 3.5 9 14.5M2.5 14h19"/>',
+  arrow:'<path d="M7 17 17 7M8.5 7H17v8.5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  down:'<path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17"/>',
+  left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>', up:'<path d="M18 15l-6-6-6 6"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  filter:'<path d="M3.5 5h17l-6.5 7.5V19l-4 2v-8.5z"/>',
+  grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  tree:'<rect x="3" y="3" width="10" height="18" rx="2"/><rect x="15" y="3" width="6" height="10" rx="2"/><rect x="15" y="15" width="6" height="6" rx="2"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  bin:'<path d="M4 7h16M6 7l1.2 12.2A2 2 0 0 0 9.2 21h5.6a2 2 0 0 0 2-1.8L18 7M9 7l1.5-3h3L15 7"/><path d="M9.5 11.5l2.5 2.5 2.5-2.5M12 14v-4"/>',
+  open:'<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  folder:'<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>',
+  file:'<path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/><path d="M14 3v5h5"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>',
+  check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>', alert:'<path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  game:'<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 11v3M5.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/>',
+  copyfile:'<path d="M8 8V5.5A2.5 2.5 0 0 1 10.5 3h8A2.5 2.5 0 0 1 21 5.5v8a2.5 2.5 0 0 1-2.5 2.5H16"/><rect x="3" y="8" width="13" height="13" rx="2.5"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  link:'<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  cloud:'<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4.8 4.8 0 0 1-.5 9.5z"/><path d="M12 11v6M9.5 13.5 12 11l2.5 2.5"/>'
+};
+const ic = (n, s=20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]||''}</svg>`;
+
+/* ---------------- state */
+const S = {
+  view: store.get('view','overview'),
+  catMode: store.get('catMode','cards'), progMode: store.get('progMode','cards'), mgrMode: store.get('mgrMode','list'),
+  q:'', fcats:new Set(), sort:'size-desc', page:0,
+  pq:'', psort:'size', pkind:'all',
+  sel:new Map(), excl:new Set(), open:new Set(['cache']),
+  mpath:null, mlist:null, msort:'size', mhidden:false, mloading:false,
+  state:null, drive:null, freed:0
+};
+let CATS = [], USED = 0, CI = {};
+const VIEWS = [
+  ['overview','Visão geral'], ['progs','Programas e jogos'], ['cats','Categorias'], ['clean','Limpeza'],
+  ['manager','Gerenciador de arquivos', true], ['files','Maiores arquivos'], ['drive','Google Drive', true]
+];
+const visibleViews = () => VIEWS.filter(v => LIVE || !v[2]);
+
+function initData(){
+  SEP = D.sep || '\\';
+  CATS = D.cats; CI = {}; CATS.forEach((c,i) => CI[c.id] = i);
+  USED = D.disk ? D.disk.used : D.scanned;
+  if(!visibleViews().some(v => v[0] === S.view)) S.view = 'overview';
+  if(!S.mpath) S.mpath = D.root;
+}
+const col = c => `var(--s${c.slot})`;
+function delta(cur, prev){
+  if(prev == null || !D.prev) return '';
+  const d = cur - prev;
+  if(Math.abs(d) < 1048576) return `<span class="bdg" ${tip('Sem mudança desde '+D.prev.date)}>= estável</span>`;
+  const up = d > 0;
+  return `<span class="bdg ${up?'bad':'good'}" ${tip((up?'Aumentou ':'Diminuiu ')+fmt(Math.abs(d))+' desde '+D.prev.date)}>${up?'↑':'↓'} ${fmtS(Math.abs(d))}</span>`;
+}
+function seg(key, opts){
+  return `<div class="seg" role="group">${opts.map(([m,label,icon]) =>
+    `<button class="${S[key]===m?'on':''}" data-act="mode" data-k="${key}" data-m="${m}" aria-pressed="${S[key]===m}">${icon?ic(icon,16):''}${label}</button>`).join('')}</div>`;
+}
+const head = (title, sub, right='') => `<div class="head"><div><h1>${title}</h1><p>${sub}</p></div><div class="ctrls">${right}</div></div>`;
+function avatarColor(name){ let h=0; for(const ch of name) h = (h*31 + ch.charCodeAt(0)) >>> 0; return `var(--s${1 + h % 8})`; }
+const avatar = name => `<span class="av" style="background:${avatarColor(name)}">${esc((name.trim()[0]||'?').toUpperCase())}</span>`;
+const kindPill = k => k === 'game' ? `<span class="pill">${ic('game',14)} Jogo</span>` : `<span class="pill">${ic('progs',14)} Programa</span>`;
+const catPill = ci => { const c = CATS[ci]; return c ? `<span class="pill"><span class="dot" style="background:${col(c)}"></span>${esc(c.name)}</span>` : ''; };
+const progSize = p => p.size || p.est;
+
+/* selection helpers */
+const ck = (path, size, dir, extra='') => LIVE ? `<input type="checkbox" class="ck" data-act="sel" data-p="${esc(path)}" data-s="${size||0}" data-d="${dir?1:0}" ${S.sel.has(path)?'checked':''} aria-label="Selecionar ${esc(base(path))}" ${extra}>` : '';
+const ckAll = scope => LIVE ? `<input type="checkbox" class="ck" data-act="selall" data-scope="${scope}" aria-label="Selecionar todos">` : '';
+const openBtn = (path, select=true) => LIVE ? `<button class="cbtn" data-act="open" data-p="${esc(path)}" data-select="${select?1:0}" ${tip('Mostrar no Explorador de Arquivos')} aria-label="Mostrar no Explorador">${ic('open',17)}</button>` : '';
+
+/* ---------------- charts */
+function ticks(max){
+  const G = 1024**3, M = 1024**2, unit = max >= G ? G : max >= M ? M : 1024;
+  const m = Math.max(max/unit, 1e-9), raw = m/4, p = 10**Math.floor(Math.log10(raw));
+  const st = [1,2,2.5,5,10].map(x => x*p).find(x => x >= raw);
+  const top = Math.ceil(m/st)*st, t = [];
+  for(let v=0; v<=top+1e-9; v+=st) t.push(v*unit);
+  return t;
+}
+function vbar(items){
+  if(!items.length) return '<div class="empty">Sem dados.</div>';
+  const max = Math.max(...items.map(i => i.v), 1), t = ticks(max), top = t[t.length-1];
+  const hot = items.reduce((a,b) => b.v>a.v ? b : a, items[0]);
+  return `<div class="vbar"><div class="vb-plot">
+    ${t.map((v,i) => `<div class="gl ${i?'':'base'}" style="bottom:${v/top*100}%"><span>${fmtS(v)}</span></div>`).join('')}
+    <div class="vb-cols">${items.map(it => { const h = it.v/top*100;
+      return `<div class="c" ${tip(`<b>${esc(it.full)}</b>${fmt(it.v)} · ${pf(it.v/D.scanned*100)}${it.extra?'<br>'+it.extra:''}`)}>
+        ${it===hot ? `<span class="val" style="bottom:${h}%">${fmtS(it.v)}</span>` : ''}<b style="height:${h}%"></b></div>`; }).join('')}</div></div>
+    <div class="vb-x">${items.map(it => `<span>${esc(it.label)}</span>`).join('')}</div></div>`;
+}
+function donut(){
+  const segs = CATS.filter(c => c.slot > 0).map(c => ({name:c.name, v:c.size, slot:c.slot}));
+  const rest = CATS.filter(c => !c.slot).reduce((a,c) => a+c.size, 0);
+  if(rest > 0) segs.push({name:'Demais categorias', v:rest, slot:0});
+  const tot = segs.reduce((a,s) => a+s.v, 0) || 1, r = 70, C = 2*Math.PI*r, gap = segs.length>1 ? 2.5 : 0;
+  let acc = 0;
+  const arcs = segs.map(s => { const len = Math.max(s.v/tot*C - gap, .5), off = acc; acc += s.v/tot*C;
+    return `<circle class="seg" cx="100" cy="100" r="${r}" fill="none" stroke="var(--s${s.slot})" stroke-width="26" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)" ${tip(`<b>${esc(s.name)}</b>${fmt(s.v)} · ${pf(s.v/tot*100)}`)}></circle>`; }).join('');
+  const tp = fmtParts(tot);
+  return `<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="Composição do espaço por categoria">${arcs}
+      <text x="100" y="98" text-anchor="middle" fill="var(--ink)" font-size="26" font-weight="500">${tp.v}</text>
+      <text x="100" y="118" text-anchor="middle" fill="var(--ink2)" font-size="12">${tp.u} encontrados</text></svg>
+    <ul class="legend">${segs.map(s => `<li><span class="dot" style="background:var(--s${s.slot})"></span><span>${esc(s.name)}</span><span class="n">${pf(s.v/tot*100)}</span></li>`).join('')}</ul></div>`;
+}
+function squarify(items, W, H){
+  const out = [], total = items.reduce((a,b) => a+b.v, 0); if(!total) return out;
+  const scale = W*H/total; let x=0, y=0, w=W, h=H, row=[], rest=items.slice();
+  const worst = (r, side) => { let s=0, mx=0, mn=Infinity; for(const it of r){ const a=it.v*scale; s+=a; mx=Math.max(mx,a); mn=Math.min(mn,a); } return Math.max(side*side*mx/(s*s), s*s/(side*side*mn)); };
+  const lay = r => { const s = r.reduce((a,b) => a+b.v*scale, 0);
+    if(w >= h){ const cw = s/h; let cy = y; for(const it of r){ const rh = it.v*scale/cw; out.push({...it, x, y:cy, w:cw, h:rh}); cy += rh; } x += cw; w -= cw; }
+    else { const rh = s/w; let cx = x; for(const it of r){ const rw = it.v*scale/rh; out.push({...it, x:cx, y, w:rw, h:rh}); cx += rw; } y += rh; h -= rh; } };
+  while(rest.length){ const side = Math.min(w, h), nr = row.concat([rest[0]]);
+    if(!row.length || worst(nr, side) <= worst(row, side)){ row = nr; rest.shift(); } else { lay(row); row = []; } }
+  if(row.length) lay(row);
+  return out;
+}
+
+/* ---------------- views */
+const suggestTotal = risk => D.suggestions.filter(s => !risk || s.risk === risk).reduce((a,s) => a+s.total, 0);
+
+function vOverview(){
+  const disk = D.disk, usedPct = disk ? USED/disk.total*100 : null;
+  const safe = suggestTotal('seguro'), review = suggestTotal('revisar');
+  const appsTotal = CATS.filter(c => c.group === 'Programas e jogos').reduce((a,c) => a+c.size, 0);
+  const progs = D.progs.filter(p => p.size).slice(0, 7), pmax = progs[0]?.size || 1;
+  const kpis = `
+    <div class="card kpi hero"><div class="kt">Espaço usado<button class="arrow" data-act="view" data-v="cats" aria-label="Ver categorias">${ic('arrow',18)}</button></div>
+      <div class="kv"><strong>${fmtS(USED)}</strong>${delta(USED, D.prev?.used)}</div>
+      ${disk ? `<div class="meter"><b style="width:${usedPct}%"></b></div><div class="sub">${pf(usedPct)} de ${fmtS(disk.total)} · ${fmtS(disk.free)} livres</div>` : `<div class="sub">nesta varredura</div>`}</div>
+    <div class="card kpi"><div class="kt">Pode liberar<button class="arrow" data-act="view" data-v="clean" aria-label="Ver limpeza">${ic('arrow',18)}</button></div>
+      <div class="kv"><strong>${fmtS(safe)}</strong><span class="bdg good">${ic('check',12)} seguro</span></div>
+      <div class="sub">+ ${fmtS(review)} para você revisar</div></div>
+    <div class="card kpi"><div class="kt">Programas e jogos<button class="arrow" data-act="view" data-v="progs" aria-label="Ver programas">${ic('arrow',18)}</button></div>
+      <div class="kv"><strong>${fmtS(appsTotal)}</strong></div>
+      <div class="sub">${num(D.progs.filter(p=>p.kind==='game').length)} jogos · ${num(D.progs.filter(p=>p.kind!=='game').length)} programas</div></div>
+    <div class="card kpi"><div class="kt">Arquivos analisados<button class="arrow" data-act="view" data-v="files" aria-label="Ver arquivos">${ic('arrow',18)}</button></div>
+      <div class="kv"><strong>${num(D.files_count)}</strong></div>
+      <div class="sub">em ${D.seconds}s · ${num(D.errors)} pastas sem acesso</div></div>`;
+  const bars = vbar(CATS.slice(0, 10).map(c => ({label:c.name.split(' ')[0], full:c.name, v:c.size, extra:num(c.count)+' arquivos'})));
+  const plist = progs.map(p => `<div class="prow" data-act="prog" data-id="${p.id}">${avatar(p.name)}
+      <div style="min-width:0"><div class="fname">${esc(p.name)}</div><div class="sub">${p.kind==='game'?'Jogo':'Programa'} · ${p.roots.length} ${p.roots.length===1?'pasta':'pastas'}</div></div>
+      <div class="mini"><b style="width:${p.size/pmax*100}%;background:var(--bar)"></b></div><span class="num"><b>${fmtS(p.size)}</b></span></div>`).join('');
+  return head('Olá! 👋', `Isto é o que está ocupando espaço em <span class="path">${esc(D.root)}</span>.`,
+      D.prev ? `<span class="pillbox">Comparando com <b>${esc(D.prev.date)}</b></span>` : '') +
+    `<div class="ov">
+      <div class="kpis">${kpis}</div>
+      <div class="card chartc"><div class="ct"><h2>Espaço por categoria</h2><span class="sub">${fmtS(D.scanned)} encontrados</span><span class="sp"></span>
+        <button class="arrow white" data-act="view" data-v="cats" aria-label="Ver categorias">${ic('arrow',18)}</button></div>${bars}</div>
+      <div class="card half"><div class="ct"><h2>Programas que mais ocupam</h2><span class="sub">todas as pastas somadas</span><span class="sp"></span>
+        <button class="arrow white" data-act="view" data-v="progs" aria-label="Ver programas">${ic('arrow',18)}</button></div>${plist || '<div class="empty">Nenhum programa nesta análise.</div>'}</div>
+      <div class="card half"><div class="ct"><h2>Composição</h2><span class="sub">participação de cada categoria</span></div>${donut()}</div>
+      <div class="card full"><div class="ct"><h2>Maiores arquivos</h2><span class="sp"></span>
+        <button class="tbtn fill" data-act="view" data-v="files">Ver todos ${ic('right',16)}</button></div>
+        ${D.files.slice(0,6).map(r => `<div class="frow"><div style="min-width:0"><div class="fname">${esc(base(r[0]))}</div><div class="fdir">${esc(dirOf(r[0]))}</div></div>
+          <span class="hide-sm">${fileTag(r)}</span><span class="num"><b>${fmt(r[1])}</b></span></div>`).join('')}</div>
+    </div>`;
+}
+function fileTag(r){ const p = r[3] >= 0 ? D.progs[r[3]] : null; return p ? `<span class="pill">${avatarDot(p.name)}${esc(p.name)}</span>` : catPill(r[2]); }
+const avatarDot = n => `<span class="dot" style="background:${avatarColor(n)}"></span>`;
+
+/* programs */
+function progsFiltered(){
+  const q = S.pq.trim().toLowerCase();
+  let rows = D.progs.filter(p => S.pkind === 'all' || (S.pkind === 'game') === (p.kind === 'game'));
+  if(q) rows = rows.filter(p => (p.name+' '+p.publisher).toLowerCase().includes(q));
+  const srt = {size:(a,b) => progSize(b)-progSize(a), name:(a,b) => a.name.localeCompare(b.name,'pt-BR'), roots:(a,b) => b.roots.length-a.roots.length}[S.psort];
+  return rows.slice().sort(srt);
+}
+function vProgs(){
+  const games = D.progs.filter(p => p.kind === 'game'), apps = D.progs.filter(p => p.kind !== 'game');
+  const sum = a => a.reduce((x,p) => x+p.size, 0);
+  const chip = (k, l, n) => `<button class="chip ${S.pkind===k?'on':''}" data-act="pkind" data-k="${k}">${l} <span class="sub">${n}</span></button>`;
+  const right = `<select class="tbtn" id="psort" aria-label="Ordenar">${[['size','Ordenar: tamanho'],['name','Ordenar: nome'],['roots','Ordenar: nº de pastas']].map(([v,l]) => `<option value="${v}" ${S.psort===v?'selected':''}>${l}</option>`).join('')}</select>`
+    + seg('progMode', [['cards','Cartões','grid'],['table','Tabela','list']]);
+  return head('Programas e jogos', `Cada programa soma <b>todas</b> as suas pastas: instalação, AppData, ProgramData, saves, cache e shaders. Clique para ver onde está cada parte.`, right) +
+    `<div class="toolbar"><label class="search" style="width:280px">${ic('search',18)}<input id="pq" type="search" placeholder="Buscar programa ou editora" value="${esc(S.pq)}"></label>
+      <div class="chips" style="margin:0">${chip('all','Todos',D.progs.length)}${chip('game','Jogos · '+fmtS(sum(games)),games.length)}${chip('app','Programas · '+fmtS(sum(apps)),apps.length)}</div></div>
+    <div id="parea"></div>`;
+}
+function renderProgs(){
+  const area = $('#parea'); if(!area) return;
+  const rows = progsFiltered(), mx = Math.max(...D.progs.map(progSize), 1);
+  if(!rows.length){ area.innerHTML = `<div class="card empty">Nenhum programa encontrado.</div>`; return; }
+  const sz = p => p.size ? fmtS(p.size) : (p.est ? fmtS(p.est) + ' <span class="sub" ' + tip('Tamanho informado pelo instalador; a pasta não estava nesta análise') + '>*</span>' : '—');
+  if(S.progMode === 'cards'){
+    area.innerHTML = `<div class="pgrid">${rows.map(p => `<button class="pcard" data-act="prog" data-id="${p.id}">
+      <div class="ph">${avatar(p.name)}<div style="min-width:0"><div class="pn">${esc(p.name)}</div><div class="sub">${p.kind==='game'?'Jogo':'Programa'}${p.installed?'':' · não instalado'}</div></div></div>
+      <strong>${sz(p)}</strong>
+      <div class="mini"><b style="width:${progSize(p)/mx*100}%;background:var(--bar)"></b></div>
+      <span class="sub">${p.roots.length} ${p.roots.length===1?'pasta':'pastas'} somadas${p.publisher?' · '+esc(p.publisher):''}</span></button>`).join('')}</div>`;
+  } else {
+    area.innerHTML = `<div class="card"><div class="wrap"><table class="tbl"><thead><tr><th>Programa</th><th class="hide-sm">Tipo</th><th class="r">Pastas</th><th class="r">Tamanho</th><th class="hide-sm" style="width:20%"></th></tr></thead><tbody>
+      ${rows.map(p => `<tr class="click" data-act="prog" data-id="${p.id}"><td><div style="display:flex;gap:12px;align-items:center;min-width:0">${avatar(p.name)}<div style="min-width:0"><div class="fname">${esc(p.name)}</div><div class="sub">${esc(p.publisher||'—')} ${esc(p.version)}</div></div></div></td>
+        <td class="hide-sm">${kindPill(p.kind)}</td><td class="r num">${p.roots.length}</td><td class="r num">${sz(p)}</td>
+        <td class="hide-sm"><div class="mini"><b style="width:${progSize(p)/mx*100}%;background:var(--bar)"></b></div></td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+}
+function progModal(id){
+  const p = D.progs.find(x => x.id === id); if(!p) return;
+  const tot = p.size || 1;
+  openModal(`<div style="display:flex;gap:14px;align-items:center">${avatar(p.name)}<div><h2>${esc(p.name)}</h2><div class="sub">${p.kind==='game'?'Jogo':'Programa'}${p.publisher?' · '+esc(p.publisher):''}${p.version?' · versão '+esc(p.version):''}${p.source?' · detectado via '+esc(p.source):''}</div></div></div>
+    <div style="display:flex;gap:24px;margin:18px 0 6px;flex-wrap:wrap"><div><div class="sub">Total nesta análise</div><div style="font-size:28px;font-weight:500">${fmt(p.size)}</div></div>
+      ${p.est ? `<div><div class="sub">Informado pelo instalador</div><div style="font-size:28px;font-weight:500">${fmt(p.est)}</div></div>` : ''}
+      <div><div class="sub">Arquivos</div><div style="font-size:28px;font-weight:500">${num(p.count)}</div></div></div>
+    ${p.installed ? '' : `<div class="warnbox">${ic('alert',18)}<span>Não encontramos este programa instalado. Estas pastas parecem ser sobras.</span></div>`}
+    <h3 style="font-size:15px;font-weight:500;margin:18px 0 8px">Onde está (${p.roots.length} ${p.roots.length===1?'pasta':'pastas'})</h3>
+    <div class="wrap"><table class="tbl" data-selscope="m"><tbody>${p.roots.map(([path, s]) => `<tr><td class="w0">${ck(path, s, 1)}</td>
+      <td style="max-width:340px"><div class="fname">${esc(base(path))}</div><div class="fdir" ${tip(esc(path))}>${esc(dirOf(path))}</div></td>
+      <td class="r num">${fmt(s)}<div class="sub">${pf(s/tot*100)}</div></td><td class="w0">${openBtn(path, false)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="sub" style="margin-top:12px">Para remover o programa de verdade use <b>Desinstalar</b>. Apagar pastas serve para sobras, caches e saves que você não quer mais.</p>
+    <div class="mact"><button class="tbtn fill" data-act="close">Fechar</button>
+      ${LIVE ? `<button class="tbtn fill" data-act="uninstall" data-id="${p.id}">${ic('trash',16)} ${p.uninstall ? 'Desinstalar' : 'Abrir Aplicativos instalados'}</button>` : ''}</div>`);
+}
+
+/* categories */
+function vCats(){
+  const right = seg('catMode', [['cards','Cartões','grid'],['table','Tabela','list'],['exts','Extensões','chart']]);
+  const groups = [...new Set(CATS.map(c => c.group))];
+  let body = '';
+  if(S.catMode === 'cards'){
+    body = groups.map(g => { const cs = CATS.filter(c => c.group === g), tot = cs.reduce((a,c) => a+c.size, 0);
+      return `<div class="group-h"><h3>${esc(g)}</h3><span class="sub">${fmtS(tot)} · ${pf(tot/D.scanned*100)}</span></div><div class="cgrid">${cs.map(c => {
+        const i = CI[c.id], max = CATS[0].size;
+        return `<button class="ccard" data-act="filecat" data-c="${i}" ${tip(`<b>${esc(c.name)}</b>Clique para ver os maiores arquivos`)}>
+          <div class="cband ${c.slot===4?'dk':''}" style="background:${col(c)}">${esc(c.name)}</div>
+          <div class="cbody"><div class="cv"><strong>${fmtS(c.size)}</strong>${delta(c.size, c.prev)}</div>
+          <span class="sub">${pf(c.size/D.scanned*100)} do total · ${num(c.count)} arquivos</span>
+          <div class="mini" style="margin-top:12px"><b style="width:${c.size/max*100}%;background:${col(c)}"></b></div></div></button>`; }).join('')}</div>`; }).join('');
+  } else if(S.catMode === 'table'){
+    const max = CATS[0]?.size || 1;
+    body = `<div class="card"><div class="wrap"><table class="tbl"><thead><tr><th>Categoria</th><th class="hide-sm">Grupo</th><th class="r">Tamanho</th><th class="r">%</th><th class="r">Arquivos</th><th class="hide-sm" style="width:24%"></th></tr></thead><tbody>
+      ${CATS.map((c,i) => `<tr class="click" data-act="filecat" data-c="${i}"><td>${catPill(i)}</td><td class="hide-sm sub">${esc(c.group)}</td><td class="r num">${fmt(c.size)}</td><td class="r num">${pf(c.size/D.scanned*100)}</td>
+        <td class="r num">${num(c.count)}</td><td class="hide-sm"><div class="mini"><b style="width:${c.size/max*100}%;background:${col(c)}"></b></div></td></tr>`).join('')}</tbody></table></div></div>`;
+  } else {
+    const mx = D.exts[0]?.[1] || 1;
+    body = `<div class="card"><div class="ct"><h2>Tipos de arquivo que mais pesam</h2></div>${D.exts.map(([e,s]) => `<div style="display:grid;grid-template-columns:110px minmax(0,1fr) 90px;gap:12px;align-items:center;padding:6px 0" ${tip(`<b>${esc(e)}</b>${fmt(s)} · ${pf(s/D.scanned*100)}`)}>
+      <span class="fdir" style="color:var(--ink);font-size:13px">${esc(e)}</span><span style="height:22px;display:flex"><b style="display:block;height:100%;width:${s/mx*100}%;background:var(--bar);border-radius:4px 8px 8px 4px;min-width:3px"></b></span><span class="num">${fmtS(s)}</span></div>`).join('')}</div>`;
+  }
+  return head('Categorias', `${CATS.length} categorias em ${groups.length} grupos. Arquivos de programas e jogos contam no programa dono, não no tipo de arquivo.`, right) + body;
+}
+
+/* cleanup */
+const RISK = { seguro:['good','check','Seguro'], revisar:['warn','alert','Revisar'], sistema:['','gear','Pelo Windows'] };
+const RULE_ICON = { temp:'clock', cache:'refresh', devcache:'refresh', logs:'file', lixeira:'trash', downloads:'down', dups:'copyfile', restos:'progs', node:'folder', antigos:'cloud', winupdate:'gear', winold:'gear' };
+function ruleItems(s){ return s.items.filter(it => !S.excl.has(s.id + '|' + it[0])); }
+function vClean(){
+  const safe = suggestTotal('seguro'), review = suggestTotal('revisar'), sys = suggestTotal('sistema');
+  const hero = `<div class="hero-clean">
+    <div class="card" style="background:var(--hero);color:var(--hero-ink)"><div class="ct" style="margin:0"><h2>Você pode liberar até</h2><span class="sp"></span>
+      ${LIVE && safe ? `<button class="tbtn acc" data-act="cleansafe">${ic('clean',16)} Limpar tudo que é seguro</button>` : ''}</div>
+      <strong>${fmtS(safe + review + sys)}</strong><span style="color:var(--hero-ink2);font-size:13px">somando as sugestões abaixo</span></div>
+    <div class="card"><div class="ct" style="margin:0"><span class="bdg good">${ic('check',12)} Seguro</span></div><strong>${fmtS(safe)}</strong><span class="sub">temporários, caches e logs que se recriam sozinhos</span></div>
+    <div class="card"><div class="ct" style="margin:0"><span class="bdg warn">${ic('alert',12)} Revisar</span></div><strong>${fmtS(review)}</strong><span class="sub">confira antes: podem ser coisas suas</span></div></div>`;
+  const rules = D.suggestions.map(s => {
+    const [cls, icn, label] = RISK[s.risk], open = S.open.has(s.id), chosen = ruleItems(s);
+    const chosenSize = chosen.reduce((a,it) => a+it[1], 0), allChosen = chosen.length === s.items.length;
+    const btnSize = allChosen ? s.total : chosenSize;
+    let action = '';
+    if(LIVE){
+      if(s.action === 'delete') action = `<button class="tbtn danger" data-act="rule" data-id="${s.id}" ${chosen.length?'':'disabled'}>${ic('trash',16)} Limpar ${fmtS(btnSize)}</button>`;
+      else if(s.action === 'recycle') action = `<button class="tbtn fill" data-act="rule" data-id="${s.id}" ${chosen.length?'':'disabled'}>${ic('bin',16)} Mover ${fmtS(btnSize)} para a lixeira</button>`;
+      else if(s.action === 'empty') action = `<button class="tbtn danger" data-act="emptybin">${ic('trash',16)} Esvaziar lixeira</button>`;
+      else if(s.action === 'cleanmgr') action = `<button class="tbtn fill" data-act="cleanmgr">${ic('gear',16)} Abrir Limpeza de Disco</button>`;
+      else if(s.action === 'drive') action = `<button class="tbtn acc" data-act="rule" data-id="${s.id}" ${chosen.length?'':'disabled'}>${ic('cloud',16)} Mover para o Drive</button>`;
+    }
+    const listable = s.items.length && !['lixeira','winupdate','winold'].includes(s.id);
+    const more = s.items_total > s.items.length ? `<p class="sub">Mostrando os ${s.items.length} maiores de ${num(s.items_total)} itens.</p>` : '';
+    const body = open && listable ? `<div class="rule-body"><table class="tbl" data-selscope="r-${s.id}"><tbody>
+      ${s.items.map(it => { const key = s.id + '|' + it[0], on = !S.excl.has(key);
+        return `<tr><td class="w0">${LIVE ? `<input type="checkbox" class="ck" data-act="excl" data-k="${esc(key)}" ${on?'checked':''} aria-label="Incluir ${esc(base(it[0]))}">` : ''}</td>
+        <td style="max-width:520px"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="fic" style="width:32px;height:32px">${ic(it[2]?'folder':'file',16)}</span><div style="min-width:0">
+          <div class="fname">${esc(base(it[0]))}</div><div class="fdir" ${tip(esc(it[0]))}>${esc(dirOf(it[0]))}</div>
+          ${it[3] ? `<div class="sub">${s.id==='dups' ? 'Cópia de: <span class="code">'+esc(it[3])+'</span>' : 'De: '+esc(it[3])}</div>` : ''}</div></div></td>
+        <td class="r num">${fmt(it[1])}</td><td class="w0">${openBtn(it[0], true)}</td></tr>`; }).join('')}</tbody></table>${more}</div>` : '';
+    return `<div class="card rule"><div class="rule-h"><span class="ri">${ic(RULE_ICON[s.id]||'file',22)}</span>
+      <div style="min-width:0"><h3>${esc(s.title)} <span class="bdg ${cls}">${ic(icn,12)} ${label}</span></h3><p>${esc(s.desc)}</p>
+        ${listable ? `<button class="linkbtn" data-act="toggle" data-id="${s.id}" style="margin-top:6px">${open?'Esconder':'Ver'} ${num(s.items_total)} ${s.items_total===1?'item':'itens'}${!allChosen?` · ${chosen.length} selecionados`:''}</button>` : ''}</div>
+      <div class="rule-act"><div class="rs"><strong>${fmtS(s.total)}</strong><span class="sub">${num(s.count)} arquivos</span></div>${action}</div></div>${body}</div>`;
+  }).join('');
+  return head('Limpeza', `Sugestões do que pode sair. ${LIVE ? '"Limpar" apaga de vez (são arquivos descartáveis); o que é para revisar vai para a lixeira.' : 'Abra o dashboard pelo analisador para poder apagar.'}`) +
+    hero + `<div class="stack">${rules || '<div class="card empty">Nada para limpar. 🎉</div>'}</div>`;
+}
+
+/* files */
+const SORTS = { 'size-desc':(a,b) => b[1]-a[1], 'size-asc':(a,b) => a[1]-b[1], 'name':(a,b) => base(a[0]).localeCompare(base(b[0]),'pt-BR'), 'cat':(a,b) => a[2]-b[2] || b[1]-a[1] };
+const PAGE = 25;
+function filesFiltered(){
+  const q = S.q.trim().toLowerCase();
+  let rows = D.files;
+  if(S.fcats.size) rows = rows.filter(r => S.fcats.has(r[2]));
+  if(q) rows = rows.filter(r => r[0].toLowerCase().includes(q) || (r[3] >= 0 && D.progs[r[3]].name.toLowerCase().includes(q)));
+  return rows.slice().sort(SORTS[S.sort]);
+}
+function vFiles(){
+  const right = `<button class="tbtn" data-act="csv">${ic('down',18)} Exportar CSV</button>
+    <select class="tbtn" id="fsort" aria-label="Ordenar">${[['size-desc','Ordenar: maiores'],['size-asc','Ordenar: menores'],['name','Ordenar: nome'],['cat','Ordenar: categoria']]
+      .map(([v,l]) => `<option value="${v}" ${S.sort===v?'selected':''}>${l}</option>`).join('')}</select>`;
+  return head('Maiores arquivos', `Os maiores arquivos de cada categoria. ${LIVE ? 'Marque os que quiser e use a barra que aparece embaixo.' : ''}`, right) + `<div class="card"><div id="farea"></div></div>`;
+}
+function renderFiles(){
+  const area = $('#farea'); if(!area) return;
+  const rows = filesFiltered(), pages = Math.max(1, Math.ceil(rows.length/PAGE));
+  S.page = Math.min(Math.max(S.page, 0), pages-1);
+  const slice = rows.slice(S.page*PAGE, S.page*PAGE + PAGE);
+  const chips = CATS.map((c,i) => `<button class="chip ${S.fcats.has(i)?'on':''}" data-act="chip" data-c="${i}" aria-pressed="${S.fcats.has(i)}"><span class="dot" style="background:${col(c)}"></span>${esc(c.name)}${S.fcats.has(i)?`<span class="x">${ic('x',12)}</span>`:''}</button>`).join('');
+  area.innerHTML = `
+    <div class="toolbar"><label class="search" style="width:280px">${ic('search',18)}<input id="fq" type="search" placeholder="Filtrar por nome, caminho ou programa" value="${esc(S.q)}"></label>
+      <span class="count"><b>${num(rows.length)}</b> <span>arquivos</span></span><span class="sp"></span>
+      <div class="pager"><span>${S.page+1} de ${pages}</span><button data-act="page" data-d="-1" ${S.page?'':'disabled'} aria-label="Página anterior">${ic('left',16)}</button><button data-act="page" data-d="1" ${S.page<pages-1?'':'disabled'} aria-label="Próxima página">${ic('right',16)}</button></div></div>
+    <div class="chips"><span class="fic" style="width:34px;height:34px">${ic('filter',16)}</span>${chips}${S.fcats.size?`<button class="linkbtn" data-act="clear">Limpar (${S.fcats.size})</button>`:''}</div>
+    ${slice.length ? `<div class="wrap"><table class="tbl" data-selscope="files"><thead><tr><th class="w0">${ckAll('files')}</th><th>Arquivo</th><th class="hide-sm">Categoria / programa</th><th class="r">Tamanho</th><th class="r hide-sm">% do usado</th><th></th></tr></thead><tbody>
+      ${slice.map(r => `<tr class="${S.sel.has(r[0])?'picked':''}"><td class="w0">${ck(r[0], r[1], 0)}</td><td style="max-width:460px"><div class="fname">${esc(base(r[0]))}</div><div class="fdir" ${tip(esc(r[0]))}>${esc(dirOf(r[0]))}</div></td>
+        <td class="hide-sm">${fileTag(r)}</td><td class="r num"><b>${fmt(r[1])}</b></td><td class="r num hide-sm">${pf(r[1]/USED*100)}</td>
+        <td class="r" style="white-space:nowrap"><button class="cbtn" data-act="copy" data-p="${esc(r[0])}" ${tip('Copiar caminho')} aria-label="Copiar caminho">${ic('copy',17)}</button>${openBtn(r[0])}</td></tr>`).join('')}
+      </tbody></table></div>` : `<div class="empty">Nenhum arquivo com esse filtro.</div>`}`;
+}
+
+/* manager */
+function vManager(){
+  const right = seg('mgrMode', [['list','Lista','list'],['map','Mapa','tree']]);
+  const drv = (S.state?.drives || []).map(d => `<button class="chip ${S.mpath && S.mpath.toUpperCase().startsWith(d.path.toUpperCase()) ? 'on' : ''}" data-act="goto" data-p="${esc(d.path)}" ${tip(`${fmtS(d.free)} livres de ${fmtS(d.total)}`)}>${ic('manager',14)} ${esc(d.path.replace(/\\$/,''))} <span class="sub">${fmtS(d.free)} livres</span></button>`).join('');
+  return head('Gerenciador de arquivos', 'Navegue pelo disco, veja o que pesa em cada pasta e apague ou mova para o Drive. Pastas do sistema ficam travadas.', right) +
+    `<div class="chips">${drv}</div><div class="card"><div id="marea"><div class="empty">Carregando…</div></div></div>`;
+}
+async function loadDir(path){
+  S.mloading = true;
+  try{ S.mlist = await api('/api/list?path=' + encodeURIComponent(path)); S.mpath = S.mlist.path; }
+  catch(e){ toast('Não foi possível abrir: ' + e.message); if(!S.mlist) S.mlist = {path, entries:[], parent:null}; }
+  S.mloading = false;
+  if(S.view === 'manager') renderManager();
+}
+function renderManager(){
+  const area = $('#marea'); if(!area) return;
+  const L = S.mlist;
+  if(!L || L.path !== S.mpath){ if(!S.mloading) loadDir(S.mpath); return; }
+  const parts = []; let acc = '';
+  L.path.split(SEP).filter(Boolean).forEach((seg_, i) => { acc = i === 0 ? seg_ + SEP : (acc.endsWith(SEP) ? acc : acc + SEP) + seg_; parts.push([seg_, acc]); });
+  const crumbs = `<div class="crumbs">${parts.map(([n,p],i) => `${i?'<span class="s">›</span>':''}<button data-act="goto" data-p="${esc(p)}">${esc(n)}</button>`).join('')}</div>`;
+  let ents = L.entries.filter(e => S.mhidden || !e.hidden);
+  const srt = {size:(a,b) => (b.size??-1)-(a.size??-1) || a.name.localeCompare(b.name), name:(a,b) => (b.dir-a.dir) || a.name.localeCompare(b.name,'pt-BR'), date:(a,b) => b.mtime-a.mtime}[S.msort];
+  ents.sort(srt);
+  const unknown = ents.filter(e => e.dir && e.size == null && !e.link).length;
+  const total = L.size ?? ents.reduce((a,e) => a+(e.size||0), 0);
+  const mx = Math.max(...ents.map(e => e.size||0), 1);
+  const tools = `<div class="toolbar">
+      <button class="tbtn fill" data-act="goto" data-p="${esc(L.parent||'')}" ${L.parent?'':'disabled'}>${ic('up',16)} Subir</button>
+      <form id="pathform" class="search pathin" style="width:auto">${ic('manager',18)}<input id="pathin" value="${esc(L.path)}" aria-label="Caminho da pasta"></form>
+      <select class="tbtn" id="msort" aria-label="Ordenar">${[['size','Ordenar: tamanho'],['name','Ordenar: nome'],['date','Ordenar: data']].map(([v,l]) => `<option value="${v}" ${S.msort===v?'selected':''}>${l}</option>`).join('')}</select>
+      <button class="tbtn fill" data-act="mhidden">${S.mhidden?'Esconder':'Mostrar'} ocultos</button>
+      ${unknown ? `<button class="tbtn fill" data-act="calc">${ic('refresh',16)} Calcular ${unknown} ${unknown===1?'pasta':'pastas'}</button>` : ''}
+      <button class="tbtn fill" data-act="open" data-p="${esc(L.path)}" data-select="0">${ic('open',16)} Abrir no Windows</button></div>`;
+  let body;
+  if(!ents.length) body = `<div class="empty">Pasta vazia.</div>`;
+  else if(S.mgrMode === 'map'){
+    let items = ents.filter(e => e.size > 0).map(e => ({e, name:e.name, v:e.size}));
+    const others = items.slice(50); items = items.slice(0, 50);
+    if(others.length) items.push({e:null, name:`Outros ${others.length} itens`, v:others.reduce((a,x) => a+x.v, 0)});
+    items.sort((a,b) => b.v-a.v);
+    const W = 1000, H = 540, rects = squarify(items, W, H), mxv = items[0]?.v || 1;
+    const dark = document.documentElement.dataset.theme !== 'light', ramp = ['#0e3d7e','#0f4a96','#1757ac','#1b64be','#2370cd'];
+    body = items.length ? `<div class="tm">${rects.map(r => { const t = Math.sqrt(r.v/mxv), k = Math.round((dark ? 1-t : t)*(ramp.length-1));
+      const isDir = r.e && r.e.dir && !r.e.link, cls = !r.e ? 'other' : (r.e.dir ? 'drill' : 'loose');
+      return `<div class="tile ${cls}" style="left:${r.x/W*100}%;top:${r.y/H*100}%;width:${r.w/W*100}%;height:${r.h/H*100}%;${r.e && r.e.dir ? `background:${ramp[ramp.length-1-k]}` : ''}" ${isDir ? `data-act="goto" data-p="${esc(r.e.path)}"` : ''}
+        ${tip(`<b>${esc(r.name)}</b>${fmt(r.v)} · ${pf(r.v/(total||1)*100)} desta pasta${r.e?.prog ? '<br>Programa: '+esc(r.e.prog) : ''}${isDir ? '<br>Clique para entrar' : ''}`)}>
+        ${r.w > 70 && r.h > 44 ? `<span class="tn">${esc(r.name)}</span><span class="ts">${fmtS(r.v)}</span>` : ''}</div>`; }).join('')}</div>` : `<div class="empty">Sem tamanhos conhecidos aqui. Use "Calcular".</div>`;
+  } else {
+    body = `<div class="wrap"><table class="tbl" data-selscope="mgr"><thead><tr><th class="w0">${ckAll('mgr')}</th><th>Nome</th><th class="hide-sm" style="width:22%"></th><th class="r">Tamanho</th><th class="r hide-sm">Modificado</th><th></th></tr></thead><tbody>
+      ${ents.map(e => `<tr class="${S.sel.has(e.path)?'picked':''}"><td class="w0">${e.locked ? `<span class="lock" ${tip('Protegido: pasta do sistema ou essencial')}>${ic('lock',15)}</span>` : ck(e.path, e.size, e.dir)}</td>
+        <td style="max-width:460px">${e.dir && !e.link ? `<button class="namebtn" data-act="goto" data-p="${esc(e.path)}">` : '<div>'}
+          <div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="fic ${e.dir?'dirc':''}">${ic(e.link?'link':e.dir?'folder':'file',18)}</span>
+          <div style="min-width:0"><div class="fname">${esc(e.name)}</div>${e.prog ? `<div class="sub">${avatarDot(e.prog)} ${esc(e.prog)}</div>` : e.link ? '<div class="sub">atalho do sistema</div>' : ''}</div></div>${e.dir && !e.link ? '</button>' : '</div>'}</td>
+        <td class="hide-sm">${e.size ? `<div class="mini"><b style="width:${e.size/mx*100}%;background:var(--bar)"></b></div>` : ''}</td>
+        <td class="r num">${e.size == null ? (e.dir && !e.link ? `<button class="linkbtn" data-act="calc1" data-p="${esc(e.path)}">calcular</button>` : '—') : fmt(e.size)}${e.size && total ? `<div class="sub">${pf(e.size/total*100)}</div>` : ''}</td>
+        <td class="r num hide-sm sub">${dateBR(e.mtime)}</td><td class="w0">${openBtn(e.path)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  area.innerHTML = `${tools}<div class="ct" style="margin-bottom:10px">${crumbs}<span class="sp"></span><span class="sub">${num(ents.length)} itens${total ? ' · ' + fmt(total) : ''}</span></div>${body}`;
+}
+
+/* drive */
+function vDrive(){
+  const d = S.drive;
+  if(!d){ loadDrive(); return head('Google Drive', 'Carregando…'); }
+  const dk = d.desktop, a = d.api;
+  const deskCard = `<div class="card"><div class="ct"><span class="fic">${ic('manager',20)}</span><h2>Google Drive para computador</h2></div>
+    ${dk ? `<p><span class="bdg good">${ic('check',12)} Pronto</span></p><p class="sub">Encontrado em <span class="code">${esc(dk.path)}</span>. Os arquivos são copiados para <span class="code">Meu Drive\\Analisador de Armazenamento</span>, conferidos, e o aplicativo do Drive sincroniza sozinho.</p>
+      <div class="warnbox">${ic('alert',18)}<span>Se o Drive estiver em modo "espelhar arquivos", ele guarda uma cópia local e não libera espaço. Use o modo "transmitir arquivos" nas configurações do Drive.</span></div>`
+    : `<p><span class="bdg">Não encontrado</span></p><p class="sub">Instale o Google Drive para computador para mover arquivos sem nenhuma configuração.</p>`}</div>`;
+  let apiCard;
+  if(a.connected && a.about){
+    const q = a.about;
+    apiCard = `<p><span class="bdg good">${ic('check',12)} Conectado</span> <b>${esc(q.email)}</b></p>
+      ${q.limit ? `<div class="meter"><b style="width:${q.usage/q.limit*100}%"></b></div><p class="sub">${fmtS(q.usage)} usados de ${fmtS(q.limit)} · ${fmtS(q.limit-q.usage)} livres</p>` : `<p class="sub">${fmtS(q.usage)} usados</p>`}
+      <p class="sub">Os envios vão para a pasta <b>Analisador de Armazenamento</b> no seu Drive. Cada arquivo é conferido (MD5) antes de o original ser apagado. Este programa só enxerga os arquivos que ele mesmo enviou.</p>
+      <div class="mact" style="justify-content:flex-start"><button class="tbtn fill" data-act="drivedisc">Desconectar</button></div>`;
+  } else if(a.connected){
+    apiCard = `<p><span class="bdg bad">${ic('alert',12)} Erro</span></p><p class="sub">${esc(a.error||'')}</p><div class="mact" style="justify-content:flex-start"><button class="tbtn fill" data-act="drivedisc">Desconectar</button><button class="tbtn acc" data-act="driveconn">Conectar de novo</button></div>`;
+  } else if(a.configured){
+    apiCard = `<p><span class="bdg">Não conectado</span></p><p class="sub">Envia direto para sua conta, sem o aplicativo do Drive. Abre o login do Google numa nova aba.</p>
+      <div class="mact" style="justify-content:flex-start"><button class="tbtn acc" data-act="driveconn">${ic('link',16)} Conectar conta Google</button></div>`;
+  } else {
+    apiCard = `<p><span class="bdg">Precisa de configuração</span></p><p class="sub">O Google exige que cada aplicativo tenha uma credencial própria. É de graça e leva uns 5 minutos:</p>
+      <ol class="steps"><li>Abra <span class="code">console.cloud.google.com</span> e crie um projeto.</li>
+      <li>Em "APIs e serviços › Biblioteca", ative a <b>Google Drive API</b>.</li>
+      <li>Em "Tela de consentimento OAuth", escolha <b>Externo</b> e adicione seu e-mail como usuário de teste.</li>
+      <li>Em "Credenciais › Criar credenciais › ID do cliente OAuth", escolha <b>App para computador</b> e baixe o JSON.</li>
+      <li>Salve o arquivo como <span class="code">${esc(d.cred_file)}</span> e clique em Verificar.</li></ol>
+      <div class="mact" style="justify-content:flex-start"><button class="tbtn fill" data-act="driverefresh">${ic('refresh',16)} Verificar</button></div>`;
+  }
+  const jobs = d.jobs.length ? d.jobs.map(j => { const p = j.total ? Math.min(100, j.done/j.total*100) : 0, active = j.status === 'na fila' || j.status === 'enviando';
+    return `<div class="job"><div class="jh"><b>${j.target==='desktop'?'Drive para computador':'Conta Google'}</b><span class="bdg ${j.status.startsWith('concluído com')?'warn':j.status==='concluído'?'good':j.status==='cancelado'?'':'warn'}">${esc(j.status)}</span>
+      <span class="sub">${j.created} · ${fmtS(j.done)} de ${fmtS(j.total)}${j.freed ? ' · ' + fmtS(j.freed) + ' liberados' : ''}</span><span style="flex:1"></span>
+      ${active ? `<button class="tbtn fill" data-act="jobcancel" data-id="${j.id}">Cancelar</button>` : ''}</div>
+      <div class="meter" style="margin:0"><b style="width:${p}%"></b></div>
+      <ul>${j.items.slice(0, 8).map(it => `<li><span ${tip(esc(it.path))}>${esc(base(it.path))}</span><span>${esc(it.status)}${it.error ? ' · ' + esc(it.error) : ''}</span></li>`).join('')}${j.items.length > 8 ? `<li><span>+ ${j.items.length-8} itens</span></li>` : ''}</ul></div>`; }).join('')
+    : '<div class="empty">Nenhum envio ainda. Selecione arquivos em qualquer tela e clique em <b>Mover para o Drive</b>.</div>';
+  const antigos = D.suggestions.find(s => s.id === 'antigos');
+  return head('Google Drive', 'Mova arquivos grandes para a nuvem e libere espaço no computador.',
+      antigos ? `<button class="tbtn white" data-act="gosug" data-id="antigos">${ic('cloud',16)} ${fmtS(antigos.total)} em arquivos esquecidos</button>` : '') +
+    `<div class="dgrid">${deskCard}<div class="card"><div class="ct"><span class="fic">${ic('link',20)}</span><h2>Conta Google (opcional)</h2></div>${apiCard}</div></div>
+    <div class="card" style="margin-top:16px"><div class="ct"><h2>Envios</h2></div><div class="stack" style="gap:10px">${jobs}</div></div>`;
+}
+let drivePoll = null;
+async function loadDrive(){
+  try{ S.drive = await api('/api/drive'); }catch(e){ S.drive = {desktop:null, api:{configured:false, connected:false}, jobs:[], cred_file:'google_credentials.json'}; }
+  const active = S.drive.jobs.some(j => j.status === 'na fila' || j.status === 'enviando');
+  // remove do painel o que o Drive já apagou do computador
+  S.drive.jobs.forEach(j => { if(j.remove) j.items.forEach(it => { if(it.status === 'concluído') removeFromData([it.path]); }); });
+  S.freed = Math.max(S.freed, 0);
+  if(S.view === 'drive') { $('#view').innerHTML = vDrive(); }
+  renderNav();
+  clearTimeout(drivePoll);
+  if(active) drivePoll = setTimeout(loadDrive, 1500);
+}
+
+/* ---------------- loading screen */
+function vLoading(st){
+  const p = st.progress || {};
+  return `<div class="loading card"><div class="spin" role="status" aria-label="Analisando"></div>
+    <div class="sub">${esc(p.phase || 'Preparando')}…</div><div class="big">${num(p.files)} arquivos</div>
+    <div class="sub">${fmtS(p.bytes)} lidos · ${p.seconds||0}s</div><div class="fdir">${esc(p.dir || '')}</div>
+    <p class="sub" style="margin-top:18px">Analisando <b>${esc(st.root)}</b>. Discos grandes levam alguns minutos.</p></div>`;
+}
+
+/* ---------------- selection bar */
+function renderSelbar(){
+  const bar = $('#selbar');
+  if(!LIVE || !S.sel.size){ bar.hidden = true; return; }
+  const tot = [...S.sel.values()].reduce((a,v) => a+(v.size||0), 0);
+  bar.hidden = false;
+  bar.innerHTML = `<span class="info"><b>${num(S.sel.size)}</b> ${S.sel.size===1?'item':'itens'} · ${fmtS(tot)}</span>
+    ${S.sel.size === 1 ? `<button data-act="open" data-p="${esc([...S.sel.keys()][0])}" data-select="1">${ic('open',16)} Mostrar</button>` : ''}
+    <button class="a" data-act="todrive">${ic('cloud',16)} Mover para o Drive</button>
+    <button data-act="delsel" data-perm="0">${ic('bin',16)} Lixeira</button>
+    <button class="d" data-act="delsel" data-perm="1">${ic('trash',16)} Apagar de vez</button>
+    <button data-act="selclear" aria-label="Limpar seleção">${ic('x',16)}</button>`;
+}
+
+/* ---------------- modal */
+function openModal(html){ const m = $('#modal'); m.innerHTML = `<div class="mbox" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false; $('#tip').hidden = true; }
+function closeModal(){ $('#modal').hidden = true; $('#modal').innerHTML = ''; }
+let PENDING = null;
+const listItems = items => `<ul class="mlist">${items.slice(0, 50).map(i => `<li><span ${tip(esc(i.path))}>${esc(i.path)}</span><span class="num">${i.size ? fmtS(i.size) : ''}</span></li>`).join('')}${items.length > 50 ? `<li><span>+ ${items.length-50} itens</span></li>` : ''}</ul>`;
+function confirmDelete(items, permanent, title){
+  const tot = items.reduce((a,i) => a+(i.size||0), 0);
+  PENDING = {kind:'delete', items, permanent};
+  openModal(`<h2>${title || (permanent ? 'Apagar de vez?' : 'Mover para a lixeira?')}</h2>
+    <p>${num(items.length)} ${items.length===1?'item':'itens'} · <b>${fmt(tot)}</b></p>${listItems(items)}
+    ${permanent ? `<div class="warnbox">${ic('alert',18)}<span>Isto <b>não</b> passa pela lixeira e não dá para desfazer.</span></div>`
+                : `<p class="sub">Dá para recuperar pela Lixeira do Windows. O espaço só é liberado quando a lixeira for esvaziada.</p>`}
+    <div class="mact"><button class="tbtn fill" data-act="close">Cancelar</button><button class="tbtn ${permanent?'danger':'white'}" data-act="confirm">${ic(permanent?'trash':'bin',16)} ${permanent?'Apagar de vez':'Mover para a lixeira'}</button></div>`);
+}
+async function doDelete(items, permanent){
+  openModal(`<div class="loading" style="margin:0"><div class="spin"></div><h2>${permanent?'Apagando':'Movendo para a lixeira'}…</h2><p class="sub">${num(items.length)} itens</p></div>`);
+  let res;
+  try{ res = await api('/api/delete', {paths: items.map(i => i.path), permanent}); }
+  catch(e){ openModal(`<h2>Não deu certo</h2><p>${esc(e.message)}</p><div class="mact"><button class="tbtn white" data-act="close">Fechar</button></div>`); return; }
+  const gone = res.results.filter(r => r.ok).map(r => r.path);
+  const fails = res.results.filter(r => !r.ok);
+  const freed = res.results.reduce((a,r) => a+(r.freed||0), 0);
+  removeFromData(gone);
+  res.results.forEach(r => S.sel.delete(r.path));
+  if(typeof res.freed === 'number') S.freed = res.freed;
+  await refreshState();
+  openModal(`<h2>${fails.length ? 'Concluído com avisos' : 'Pronto!'}</h2>
+    <p>${num(gone.length)} ${gone.length===1?'item':'itens'} ${permanent?(gone.length===1?'apagado':'apagados'):'na lixeira'} · <b>${fmt(freed)}</b> ${permanent?'liberados':'movidos'}.</p>
+    ${fails.length ? `<p class="sub">${num(fails.length)} não puderam ser removidos por completo (em uso ou protegidos):</p><ul class="mlist">${fails.slice(0,30).map(f => `<li><span ${tip(esc(f.path))}>${esc(f.path)}</span><span>${esc(f.error||'')}</span></li>`).join('')}</ul>` : ''}
+    <div class="mact"><button class="tbtn white" data-act="close">Fechar</button></div>`);
+  render();
+}
+function removeFromData(paths){
+  if(!paths.length) return;
+  const set = paths.map(p => p.toLowerCase());
+  const gone = p => { const l = p.toLowerCase(); return set.some(x => l === x || l.startsWith(x + SEP)); };
+  D.files.filter(r => gone(r[0])).forEach(r => { const c = CATS[r[2]]; if(c) c.size = Math.max(0, c.size - r[1]); });
+  D.files = D.files.filter(r => !gone(r[0]));
+  D.suggestions.forEach(s => { const out = s.items.filter(it => gone(it[0])); if(out.length){ s.total = Math.max(0, s.total - out.reduce((a,it) => a+it[1], 0)); s.items = s.items.filter(it => !gone(it[0])); s.items_total -= out.length; } });
+  D.suggestions = D.suggestions.filter(s => s.total > 0 || s.items.length);
+  D.progs.forEach(p => { const out = p.roots.filter(r => gone(r[0])); if(out.length){ p.size = Math.max(0, p.size - out.reduce((a,r) => a+r[1], 0)); p.roots = p.roots.filter(r => !gone(r[0])); } });
+  if(S.mlist) S.mlist.entries = S.mlist.entries.filter(e => !gone(e.path));
+  S.mlist = S.mlist && {...S.mlist}; if(S.view === 'manager' && S.mlist) S.mlist.path = '__reload__';
+}
+function sendToDrive(items){
+  const d = S.drive;
+  const desk = d?.desktop, apiOk = d?.api?.connected;
+  if(!desk && !apiOk){
+    openModal(`<h2>Conecte o Google Drive primeiro</h2><p class="sub">Instale o Google Drive para computador ou conecte sua conta na tela Google Drive.</p>
+      <div class="mact"><button class="tbtn fill" data-act="close">Fechar</button><button class="tbtn white" data-act="view" data-v="drive">Ir para Google Drive</button></div>`); return;
+  }
+  const tot = items.reduce((a,i) => a+(i.size||0), 0);
+  PENDING = {kind:'drive', items};
+  openModal(`<h2>Mover para o Google Drive</h2><p>${num(items.length)} ${items.length===1?'item':'itens'} · <b>${fmt(tot)}</b></p>${listItems(items)}
+    ${desk ? `<label class="opt"><input type="radio" name="dtarget" value="desktop" checked><span><b>Drive para computador</b><br><span class="sub">Copia para ${esc(desk.path)}\\Analisador de Armazenamento</span></span></label>` : ''}
+    ${apiOk ? `<label class="opt"><input type="radio" name="dtarget" value="api" ${desk?'':'checked'}><span><b>Conta Google</b> (${esc(d.api.about?.email||'')})<br><span class="sub">Envia direto pela internet, com conferência MD5</span></span></label>` : ''}
+    <label class="opt"><input type="checkbox" id="dremove" checked><span><b>Apagar do computador depois que a cópia for conferida</b><br><span class="sub">É isso que libera espaço. Se desmarcar, só faz um backup.</span></span></label>
+    <div class="mact"><button class="tbtn fill" data-act="close">Cancelar</button><button class="tbtn acc" data-act="confirm">${ic('cloud',16)} Enviar</button></div>`);
+}
+async function startDrive(items){
+  const target = (document.querySelector('input[name=dtarget]:checked') || {}).value || 'desktop';
+  const remove = !!$('#dremove')?.checked;
+  try{ await api('/api/drive/send', {paths: items.map(i => i.path), target, remove}); }
+  catch(e){ toast('Erro: ' + e.message); return; }
+  items.forEach(i => S.sel.delete(i.path));
+  closeModal(); toast('Envio iniciado. Acompanhe na tela Google Drive.');
+  renderSelbar(); render(); loadDrive();
+}
+
+/* ---------------- top bar & nav */
+function renderNav(){
+  const active = S.drive?.jobs?.some(j => j.status === 'na fila' || j.status === 'enviando');
+  $('#nav').innerHTML = visibleViews().map(([v,l]) => `<button class="nb ${S.view===v?'on':''}" data-act="view" data-v="${v}" aria-label="${l}" ${S.view===v?'aria-current="page"':''}>${ic(v,21)}<span class="lbl">${l}</span>${v==='drive'&&active?'<span class="dotn"></span>':''}</button>`).join('');
+}
+function renderTop(){
+  const st = S.state;
+  const drives = LIVE && st ? `<select class="tbtn" id="rootsel" aria-label="Disco a analisar">${st.drives.map(d => `<option value="${esc(d.path)}" ${st.root.toUpperCase()===d.path.toUpperCase()?'selected':''}>Disco ${esc(d.path.replace(/\\$/,''))}</option>`).join('')}
+      ${st.drives.some(d => st.root.toUpperCase()===d.path.toUpperCase()) ? '' : `<option selected>${esc(st.root)}</option>`}</select>
+    <button class="tbtn fill" data-act="rescan" ${st.status==='scanning'?'disabled':''}>${ic('refresh',16)} Reanalisar</button>` : '';
+  $('#top').innerHTML = `<label class="search">${ic('search',18)}<input id="gq" type="search" placeholder="Buscar arquivos ou programas…" value="${esc(S.q)}" autocomplete="off"></label>
+    <span class="today">${D ? 'Análise de ' + esc(D.date) : ''}</span><span class="sp"></span>
+    ${S.freed > 0 ? `<span class="pillbox good">Liberado agora: <b>${fmtS(S.freed)}</b></span>` : ''}${drives}`;
+}
+async function refreshState(){
+  try{ S.state = await api('/api/state'); S.freed = S.state.freed || 0;
+    if(S.state.disk && D){ D.disk = S.state.disk; USED = D.disk.used; } }catch(e){}
+}
+
+/* ---------------- render */
+const R = { overview:vOverview, progs:vProgs, cats:vCats, clean:vClean, manager:vManager, files:vFiles, drive:vDrive };
+function render(){
+  renderNav(); renderTop();
+  if(!D){ return; }
+  $('#view').innerHTML = R[S.view]();
+  renderFiles(); renderProgs(); renderSelbar();
+  if(S.view === 'manager') renderManager();
+  $('#tip').hidden = true;
+}
+function go(v){ S.view = v; store.set('view', v); closeModal(); render(); window.scrollTo(0,0); if(v === 'drive' && LIVE) loadDrive(); }
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+function copyText(s){
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = s; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok = document.execCommand('copy') }catch(e){} ta.remove(); toast(ok ? 'Caminho copiado' : 'Não foi possível copiar'); };
+  if(navigator.clipboard?.writeText) navigator.clipboard.writeText(s).then(() => toast('Caminho copiado'), fallback); else fallback();
+}
+function setTheme(t){
+  document.documentElement.dataset.theme = t; store.set('theme', t);
+  $('#themeBtn').innerHTML = ic(t === 'light' ? 'moon' : 'sun', 20);
+  $('#themeBtn').setAttribute('aria-label', t === 'light' ? 'Mudar para tema escuro' : 'Mudar para tema claro');
+}
+const selItems = () => [...S.sel.entries()].map(([path, v]) => ({path, size:v.size, dir:v.dir}));
+
+/* ---------------- actions */
+const ACT = {
+  view: b => go(b.dataset.v),
+  mode: b => { S[b.dataset.k] = b.dataset.m; store.set(b.dataset.k, b.dataset.m); render(); },
+  filecat: b => { S.fcats = new Set([+b.dataset.c]); S.page = 0; go('files'); },
+  chip: b => { const c = +b.dataset.c; S.fcats.has(c) ? S.fcats.delete(c) : S.fcats.add(c); S.page = 0; renderFiles(); },
+  clear: () => { S.fcats.clear(); S.page = 0; renderFiles(); },
+  page: b => { S.page += +b.dataset.d; renderFiles(); },
+  copy: b => copyText(b.dataset.p),
+  pkind: b => { S.pkind = b.dataset.k; render(); },
+  prog: b => progModal(+b.dataset.id),
+  close: () => { closeModal(); PENDING = null; render(); },
+  theme: () => { setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'); render(); },
+  toggle: b => { const id = b.dataset.id; S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); },
+  gosug: b => { S.open.add(b.dataset.id); go('clean'); },
+  excl: b => { const k = b.dataset.k; b.checked ? S.excl.delete(k) : S.excl.add(k); const y = scrollY; render(); scrollTo(0, y); },
+  sel: b => { const p = b.dataset.p; if(b.checked) S.sel.set(p, {size:+b.dataset.s, dir:b.dataset.d === '1'}); else S.sel.delete(p); b.closest('tr')?.classList.toggle('picked', b.checked); renderSelbar(); },
+  selall: b => { const scope = b.closest('[data-selscope]') || b.closest('table'); scope.querySelectorAll('tbody .ck[data-act=sel]').forEach(c => { c.checked = b.checked; ACT.sel(c); }); },
+  selclear: () => { S.sel.clear(); render(); },
+  delsel: b => confirmDelete(selItems(), b.dataset.perm === '1'),
+  todrive: async () => { if(!S.drive) await loadDrive(); sendToDrive(selItems()); },
+  confirm: () => { const p = PENDING; PENDING = null; if(!p) return; if(p.kind === 'delete') doDelete(p.items, p.permanent); else if(p.kind === 'drive') startDrive(p.items); },
+  open: b => api('/api/open', {path:b.dataset.p, select:b.dataset.select === '1'}).catch(e => toast(e.message)),
+  goto: b => { if(!b.dataset.p) return; S.mpath = b.dataset.p; S.mlist = null; if(S.view !== 'manager') go('manager'); else renderManager(); },
+  mhidden: () => { S.mhidden = !S.mhidden; renderManager(); },
+  calc1: async b => { b.textContent = '…'; try{ const r = await api('/api/size', {path:b.dataset.p}); const e = S.mlist.entries.find(x => x.path === b.dataset.p); if(e) e.size = r.size; }catch(e){} renderManager(); },
+  calc: async () => { const list = S.mlist.entries.filter(e => e.dir && e.size == null && !e.link); const path = S.mlist.path; toast('Calculando ' + list.length + ' pastas…');
+    for(const e of list){ if(S.mlist.path !== path) return; try{ e.size = (await api('/api/size', {path:e.path})).size; }catch(err){ e.size = 0; } renderManager(); } },
+  rule: b => { const s = D.suggestions.find(x => x.id === b.dataset.id); if(!s) return; const items = ruleItems(s).map(it => ({path:it[0], size:it[1], dir:!!it[2]}));
+    if(s.action === 'drive') return ACT.todrive_items(items);
+    confirmDelete(items, s.action === 'delete', s.title); },
+  todrive_items: async items => { if(!S.drive) await loadDrive(); sendToDrive(items); },
+  cleansafe: () => { const items = D.suggestions.filter(s => s.risk === 'seguro' && s.action === 'delete').flatMap(s => ruleItems(s).map(it => ({path:it[0], size:it[1], dir:!!it[2]})));
+    if(!items.length) return toast('Nada seguro para limpar.'); confirmDelete(items, true, 'Limpar tudo que é seguro?'); },
+  emptybin: () => { PENDING = {kind:'bin'}; openModal(`<h2>Esvaziar a lixeira?</h2><p>Tudo o que está na Lixeira do Windows será apagado de vez.</p><div class="mact"><button class="tbtn fill" data-act="close">Cancelar</button><button class="tbtn danger" data-act="dobin">${ic('trash',16)} Esvaziar</button></div>`); },
+  dobin: async () => { try{ await api('/api/empty-recycle', {}); const s = D.suggestions.find(x => x.id === 'lixeira'); if(s){ S.freed += s.total; s.total = 0; } D.suggestions = D.suggestions.filter(x => x.total > 0 || x.items.length); toast('Lixeira esvaziada'); }catch(e){ toast(e.message); } closeModal(); await refreshState(); render(); },
+  cleanmgr: () => api('/api/cleanmgr', {}).then(() => toast('Limpeza de Disco aberta. Clique em "Limpar arquivos do sistema".')).catch(e => toast(e.message)),
+  uninstall: async b => { try{ const r = await api('/api/uninstall', {id:+b.dataset.id}); toast(r.settings ? 'Abrimos Aplicativos instalados do Windows.' : 'Desinstalador aberto. Siga as instruções dele e depois reanalise.'); }catch(e){ toast(e.message); } },
+  rescan: async () => { const root = $('#rootsel')?.value || D.root; try{ await api('/api/scan', {root}); }catch(e){ return toast(e.message); } D = null; S.sel.clear(); S.mlist = null; S.mpath = null; poll(); },
+  driveconn: async () => { try{ const r = await api('/api/drive/connect', {}); window.open(r.url, '_blank', 'noopener'); toast('Faça login na nova aba. Esta tela atualiza sozinha.'); waitDrive(0); }catch(e){ toast(e.message); } },
+  drivedisc: async () => { await api('/api/drive/disconnect', {}).catch(()=>{}); loadDrive(); },
+  driverefresh: () => loadDrive(),
+  jobcancel: async b => { await api('/api/drive/cancel', {id:b.dataset.id}).catch(()=>{}); loadDrive(); },
+  csv: () => { const q = v => '"' + String(v).replace(/"/g,'""') + '"';
+    const csv = '﻿' + ['Caminho;Categoria;Programa;Bytes;Tamanho'].concat(filesFiltered().map(r => [r[0], CATS[r[2]]?.name||'', r[3]>=0?D.progs[r[3]].name:'', r[1], fmt(r[1])].map(q).join(';'))).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); a.download = 'maiores-arquivos.csv'; document.body.appendChild(a); a.click(); a.remove(); }
+};
+async function waitDrive(n){ await loadDrive(); if(!S.drive?.api?.connected && n < 90) setTimeout(() => waitDrive(n+1), 2000); else if(S.drive?.api?.connected) toast('Conta Google conectada!'); }
+
+document.addEventListener('click', e => {
+  if(e.target.id === 'modal'){ closeModal(); PENDING = null; return; }
+  const b = e.target.closest('[data-act]'); if(!b || b.disabled) return;
+  if(b.tagName === 'INPUT' && b.type === 'checkbox'){ ACT[b.dataset.act]?.(b, e); return; }
+  ACT[b.dataset.act]?.(b, e);
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && !$('#modal').hidden){ closeModal(); PENDING = null; }
+  if(e.key === '/' && !['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){ e.preventDefault(); $('#gq')?.focus(); }
+});
+document.addEventListener('submit', e => { if(e.target.id === 'pathform'){ e.preventDefault(); const v = $('#pathin').value.trim(); if(v){ S.mpath = v; S.mlist = null; renderManager(); } } });
+document.addEventListener('input', e => {
+  const id = e.target.id;
+  if(id === 'fq' || id === 'gq'){
+    S.q = e.target.value; S.page = 0;
+    if(id === 'gq' && S.view !== 'files'){ S.view = 'files'; store.set('view','files'); $('#view').innerHTML = vFiles(); renderNav(); renderFiles(); }
+    else if(id === 'gq') renderFiles();
+    else { $('#gq').value = S.q; const pos = e.target.selectionStart; renderFiles(); const n = $('#fq'); n.focus(); n.setSelectionRange(pos, pos); }
+  }
+  if(id === 'pq'){ S.pq = e.target.value; renderProgs(); }
+});
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if(id === 'fsort'){ S.sort = e.target.value; S.page = 0; renderFiles(); }
+  if(id === 'psort'){ S.psort = e.target.value; renderProgs(); }
+  if(id === 'msort'){ S.msort = e.target.value; renderManager(); }
+});
+window.addEventListener('message', e => { if(e.data === 'drive-ok') loadDrive(); });
+const TIP = $('#tip');
+document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if(!t){ TIP.hidden = true; return; } TIP.innerHTML = t.dataset.tip; TIP.hidden = false; });
+document.addEventListener('mousemove', e => { if(TIP.hidden) return; const w = TIP.offsetWidth, h = TIP.offsetHeight; let x = e.clientX+14, y = e.clientY+16;
+  if(x+w > innerWidth-8) x = e.clientX-w-14; if(y+h > innerHeight-8) y = e.clientY-h-14; TIP.style.left = x+'px'; TIP.style.top = y+'px'; });
+document.addEventListener('scroll', () => TIP.hidden = true, true);
+
+/* ---------------- boot */
+async function poll(){
+  try{ S.state = await api('/api/state'); }
+  catch(e){ $('#view').innerHTML = `<div class="loading card"><h2>Sem conexão com o analisador</h2><p class="sub">${esc(e.message)}. Abra o dashboard pelo atalho "Analisar disco C.bat" (o link tem uma chave de acesso).</p></div>`; return; }
+  renderTop();
+  if(S.state.status === 'ready'){ D = await api('/api/data'); initData(); S.freed = S.state.freed || 0; render(); loadDrive(); }
+  else if(S.state.status === 'error'){ $('#view').innerHTML = `<div class="loading card"><h2>A análise falhou</h2><p class="sub">${esc(S.state.error)}</p><button class="tbtn white" data-act="rescan">Tentar de novo</button></div>`; }
+  else { $('#view').innerHTML = vLoading(S.state); renderNav(); setTimeout(poll, 600); }
+}
+$('#logo').innerHTML = ic('logo', 34);
+setTheme(store.get('theme', 'dark'));
+if(LIVE){ renderNav(); poll(); } else { initData(); render(); }
+</script>
+</body>
+</html>
