@@ -174,11 +174,11 @@ def build():
     }
 
 
-BANNER = ('<div style="position:fixed;top:0;left:0;right:0;z-index:80;background:#2f6bff;color:#fff;'
-          'font:500 13px Outfit,system-ui,sans-serif;text-align:center;padding:7px 12px">'
-          'Demonstração com dados fictícios · no seu PC dá para apagar, limpar e mover para o Google Drive · '
-          '<a href="./" style="color:#fff">voltar para a página do projeto</a></div>'
-          '<div style="height:30px"></div>')
+BANNER = ('<style>.demo-bar{background:#2f6bff;color:#fff;font:500 13px Outfit,system-ui,sans-serif;text-align:center;'
+          'padding:8px 12px;line-height:1.4}.demo-bar a{color:#fff}'
+          '@media (max-width:760px){.demo-bar{font-size:12px;padding:7px 10px}.demo-bar .long{display:none}}</style>'
+          '<div class="demo-bar">Demonstração com dados fictícios<span class="long"> · no seu PC dá para apagar, '
+          'limpar e mover para o Google Drive</span> · <a href="./">página do projeto</a></div>')
 
 
 def main():

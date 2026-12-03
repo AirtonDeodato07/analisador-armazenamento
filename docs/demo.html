@@ -318,8 +318,48 @@ select.tbtn{appearance:none;background:var(--card2);padding-right:30px;backgroun
   .main{padding:16px 16px 170px}
   .search{width:100%}
   h1{font-size:27px}
-  .kpis{grid-template-columns:1fr}
-  .kpi strong{font-size:26px}
+  .kpis{grid-template-columns:1fr 1fr;gap:10px}
+  .kpi{min-height:128px;padding:16px;border-radius:20px}
+  .kpi.hero{grid-column:span 2}
+  .kpi strong{font-size:23px}
+  .kpi .arrow{width:34px;height:34px}
+  .kpi .sub{font-size:11.5px}
+  .ov{gap:12px}
+  .card{padding:16px;border-radius:20px}
+  .head{margin:18px 0 16px}
+  .head p{font-size:13.5px}
+  .vbar{height:230px}
+  .prow{grid-template-columns:40px minmax(0,1fr) auto}
+  .prow .mini{display:none}
+  /* filtros em uma linha que rola para o lado */
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-right:-16px;padding-right:16px}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none}
+  .toolbar .search{width:100%!important}
+  /* tabelas cabem na tela: a coluna do nome encolhe e corta com "…" */
+  .tbl td[style*="max-width"]{max-width:0!important;width:100%}
+  .tbl td,.tbl th{padding:10px 6px}
+  .tbl th:first-child,.tbl td:first-child{padding-left:4px}
+  .rule-body{padding:4px 12px 10px}
+  .rule-body .fic{display:none}
+  /* programas em duas colunas compactas */
+  .pgrid{grid-template-columns:1fr 1fr;gap:10px}
+  .pcard{padding:14px;gap:7px;border-radius:18px}
+  .pcard .ph{gap:9px}
+  .pcard .av{width:32px;height:32px;font-size:14px;border-radius:10px}
+  .pcard strong{font-size:20px}
+  .pcard .sub{font-size:11.5px}
+  .cgrid{grid-template-columns:1fr 1fr;gap:10px}
+  .cbody{padding:12px 12px 14px}
+  .cbody strong{font-size:22px}
+  .cband{padding:8px 12px;font-size:12.5px}
+  .donut{justify-content:center}
+  .donut svg{width:170px;height:170px}
+  .mbox{padding:18px;border-radius:20px}
+  .chartc .ct .sub,.half .ct .sub{display:none}
+  .ct{flex-wrap:nowrap}
+  .ct h2{font-size:17px}
+  .tbl .pill{max-width:170px}
   .vb-plot,.vb-x{margin-left:46px}
   .tm{height:420px}
   .hide-sm{display:none}
@@ -329,7 +369,7 @@ select.tbtn{appearance:none;background:var(--card2);padding-right:30px;backgroun
 }
 </style>
 </head>
-<body><div style="position:fixed;top:0;left:0;right:0;z-index:80;background:#2f6bff;color:#fff;font:500 13px Outfit,system-ui,sans-serif;text-align:center;padding:7px 12px">Demonstração com dados fictícios · no seu PC dá para apagar, limpar e mover para o Google Drive · <a href="./" style="color:#fff">voltar para a página do projeto</a></div><div style="height:30px"></div>
+<body><style>.demo-bar{background:#2f6bff;color:#fff;font:500 13px Outfit,system-ui,sans-serif;text-align:center;padding:8px 12px;line-height:1.4}.demo-bar a{color:#fff}@media (max-width:760px){.demo-bar{font-size:12px;padding:7px 10px}.demo-bar .long{display:none}}</style><div class="demo-bar">Demonstração com dados fictícios<span class="long"> · no seu PC dá para apagar, limpar e mover para o Google Drive</span> · <a href="./">página do projeto</a></div>
 <div class="app">
   <aside class="side">
     <div class="logo" id="logo"></div>
@@ -538,7 +578,7 @@ function vOverview(){
     <div class="card kpi"><div class="kt">Arquivos analisados<button class="arrow" data-act="view" data-v="files" aria-label="Ver arquivos">${ic('arrow',18)}</button></div>
       <div class="kv"><strong>${num(D.files_count)}</strong></div>
       <div class="sub">em ${D.seconds}s · ${num(D.errors)} pastas sem acesso</div></div>`;
-  const bars = vbar(CATS.slice(0, 10).map(c => ({label:c.name.split(' ')[0], full:c.name, v:c.size, extra:num(c.count)+' arquivos'})));
+  const bars = vbar(CATS.slice(0, innerWidth < 760 ? 6 : 10).map(c => ({label:c.name.split(' ')[0], full:c.name, v:c.size, extra:num(c.count)+' arquivos'})));
   const plist = progs.map(p => `<div class="prow" data-act="prog" data-id="${p.id}">${avatar(p.name)}
       <div style="min-width:0"><div class="fname">${esc(p.name)}</div><div class="sub">${p.kind==='game'?'Jogo':'Programa'} · ${p.roots.length} ${p.roots.length===1?'pasta':'pastas'}</div></div>
       <div class="mini"><b style="width:${p.size/pmax*100}%;background:var(--bar)"></b></div><span class="num"><b>${fmtS(p.size)}</b></span></div>`).join('');
@@ -589,7 +629,7 @@ function renderProgs(){
       <div class="ph">${avatar(p.name)}<div style="min-width:0"><div class="pn">${esc(p.name)}</div><div class="sub">${p.kind==='game'?'Jogo':'Programa'}${p.installed?'':' · não instalado'}</div></div></div>
       <strong>${sz(p)}</strong>
       <div class="mini"><b style="width:${progSize(p)/mx*100}%;background:var(--bar)"></b></div>
-      <span class="sub">${p.roots.length} ${p.roots.length===1?'pasta':'pastas'} somadas${p.publisher?' · '+esc(p.publisher):''}</span></button>`).join('')}</div>`;
+      <span class="sub">${p.roots.length} ${p.roots.length===1?'pasta':'pastas somadas'}${p.publisher?' · '+esc(p.publisher):''}</span></button>`).join('')}</div>`;
   } else {
     area.innerHTML = `<div class="card"><div class="wrap"><table class="tbl"><thead><tr><th>Programa</th><th class="hide-sm">Tipo</th><th class="r">Pastas</th><th class="r">Tamanho</th><th class="hide-sm" style="width:20%"></th></tr></thead><tbody>
       ${rows.map(p => `<tr class="click" data-act="prog" data-id="${p.id}"><td><div style="display:flex;gap:12px;align-items:center;min-width:0">${avatar(p.name)}<div style="min-width:0"><div class="fname">${esc(p.name)}</div><div class="sub">${esc(p.publisher||'—')} ${esc(p.version)}</div></div></div></td>
@@ -630,9 +670,9 @@ function vCats(){
           <div class="mini" style="margin-top:12px"><b style="width:${c.size/max*100}%;background:${col(c)}"></b></div></div></button>`; }).join('')}</div>`; }).join('');
   } else if(S.catMode === 'table'){
     const max = CATS[0]?.size || 1;
-    body = `<div class="card"><div class="wrap"><table class="tbl"><thead><tr><th>Categoria</th><th class="hide-sm">Grupo</th><th class="r">Tamanho</th><th class="r">%</th><th class="r">Arquivos</th><th class="hide-sm" style="width:24%"></th></tr></thead><tbody>
+    body = `<div class="card"><div class="wrap"><table class="tbl"><thead><tr><th>Categoria</th><th class="hide-sm">Grupo</th><th class="r">Tamanho</th><th class="r">%</th><th class="r hide-sm">Arquivos</th><th class="hide-sm" style="width:24%"></th></tr></thead><tbody>
       ${CATS.map((c,i) => `<tr class="click" data-act="filecat" data-c="${i}"><td>${catPill(i)}</td><td class="hide-sm sub">${esc(c.group)}</td><td class="r num">${fmt(c.size)}</td><td class="r num">${pf(c.size/D.scanned*100)}</td>
-        <td class="r num">${num(c.count)}</td><td class="hide-sm"><div class="mini"><b style="width:${c.size/max*100}%;background:${col(c)}"></b></div></td></tr>`).join('')}</tbody></table></div></div>`;
+        <td class="r num hide-sm">${num(c.count)}</td><td class="hide-sm"><div class="mini"><b style="width:${c.size/max*100}%;background:${col(c)}"></b></div></td></tr>`).join('')}</tbody></table></div></div>`;
   } else {
     const mx = D.exts[0]?.[1] || 1;
     body = `<div class="card"><div class="ct"><h2>Tipos de arquivo que mais pesam</h2></div>${D.exts.map(([e,s]) => `<div style="display:grid;grid-template-columns:110px minmax(0,1fr) 90px;gap:12px;align-items:center;padding:6px 0" ${tip(`<b>${esc(e)}</b>${fmt(s)} · ${pf(s/D.scanned*100)}`)}>
