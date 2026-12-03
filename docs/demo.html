@@ -242,6 +242,41 @@ select.tbtn{appearance:none;background:var(--card2);padding-right:30px;backgroun
 .spin{width:54px;height:54px;border-radius:50%;border:4px solid var(--card3);border-top-color:var(--acc);animation:sp 1s linear infinite;margin:0 auto 22px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+/* animações de entrada (só ao trocar de tela / modo) */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes growY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes growX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes spinIn{from{opacity:0;transform:rotate(-120deg) scale(.8)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes slideDown{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
+#view.enter .head,#view.enter .ov>*,#view.enter .kpis>*,#view.enter .cgrid>*,#view.enter .pgrid>*,#view.enter .stack>*,
+#view.enter .group-h,#view.enter .hero-clean>*,#view.enter .dgrid>*,#view.enter>.card,#view.enter #parea>.card,#view.enter .toolbar,#view.enter .chips{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+#view.enter :is(.ov,.kpis,.cgrid,.pgrid,.stack,.hero-clean,.dgrid)>:nth-child(2){animation-delay:.05s}
+#view.enter :is(.ov,.kpis,.cgrid,.pgrid,.stack,.hero-clean,.dgrid)>:nth-child(3){animation-delay:.1s}
+#view.enter :is(.ov,.kpis,.cgrid,.pgrid,.stack,.hero-clean,.dgrid)>:nth-child(4){animation-delay:.15s}
+#view.enter :is(.ov,.kpis,.cgrid,.pgrid,.stack,.hero-clean,.dgrid)>:nth-child(5){animation-delay:.2s}
+#view.enter :is(.ov,.kpis,.cgrid,.pgrid,.stack,.hero-clean,.dgrid)>:nth-child(6){animation-delay:.25s}
+#view.enter :is(.ov,.kpis,.cgrid,.pgrid,.stack,.hero-clean,.dgrid)>:nth-child(n+7){animation-delay:.3s}
+#view.enter .vb-cols .c b{transform-origin:bottom;animation:growY .8s cubic-bezier(.2,.7,.2,1) both .2s}
+#view.enter .vb-cols .c:nth-child(2n) b{animation-delay:.26s}
+#view.enter .vb-cols .c:nth-child(3n) b{animation-delay:.32s}
+#view.enter .vb-cols .val{animation:fade .4s both .8s}
+#view.enter .mini b,#view.enter .meter b{transform-origin:left;animation:growX .9s cubic-bezier(.2,.7,.2,1) both .3s}
+#view.enter .donut svg{animation:spinIn .9s cubic-bezier(.2,.7,.2,1) both .15s}
+#view.enter .tbl tbody tr{animation:fade .4s both .15s}
+#view.enter .tile{animation:fade .5s both .1s}
+#modal:not([hidden]){animation:fade .18s both}
+#modal .mbox{animation:pop .25s cubic-bezier(.2,.7,.2,1) both}
+#selbar:not([hidden]){animation:slideUp .28s cubic-bezier(.2,.7,.2,1) both}
+#toast:not([hidden]){animation:slideDown .25s ease both}
+.nb{transition:background .2s,color .2s,transform .2s}
+.nb:active{transform:scale(.92)}
+.kpi .arrow{transition:transform .2s,background .2s}
+.kpi:hover .arrow{transform:rotate(45deg)}
+.prow,.frow{transition:background .15s}
+@media (prefers-reduced-motion:reduce){#view.enter *,#modal,#modal .mbox,#selbar,#toast{animation:none!important}}
 .loading .big{font-size:44px;font-weight:500;margin:8px 0}
 .loading .fdir{margin-top:10px}
 /* selection bar */
@@ -920,7 +955,8 @@ function render(){
   if(S.view === 'manager') renderManager();
   $('#tip').hidden = true;
 }
-function go(v){ S.view = v; store.set('view', v); closeModal(); render(); window.scrollTo(0,0); if(v === 'drive' && LIVE) loadDrive(); }
+function animateView(){ const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); clearTimeout(animateView.t); animateView.t = setTimeout(() => v.classList.remove('enter'), 1500); }
+function go(v){ S.view = v; store.set('view', v); closeModal(); render(); animateView(); window.scrollTo(0,0); if(v === 'drive' && LIVE) loadDrive(); }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
 function copyText(s){
   const fallback = () => { const ta = document.createElement('textarea'); ta.value = s; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok = document.execCommand('copy') }catch(e){} ta.remove(); toast(ok ? 'Caminho copiado' : 'Não foi possível copiar'); };
@@ -936,7 +972,7 @@ const selItems = () => [...S.sel.entries()].map(([path, v]) => ({path, size:v.si
 /* ---------------- actions */
 const ACT = {
   view: b => go(b.dataset.v),
-  mode: b => { S[b.dataset.k] = b.dataset.m; store.set(b.dataset.k, b.dataset.m); render(); },
+  mode: b => { S[b.dataset.k] = b.dataset.m; store.set(b.dataset.k, b.dataset.m); render(); animateView(); },
   filecat: b => { S.fcats = new Set([+b.dataset.c]); S.page = 0; go('files'); },
   chip: b => { const c = +b.dataset.c; S.fcats.has(c) ? S.fcats.delete(c) : S.fcats.add(c); S.page = 0; renderFiles(); },
   clear: () => { S.fcats.clear(); S.page = 0; renderFiles(); },
@@ -1021,13 +1057,13 @@ async function poll(){
   try{ S.state = await api('/api/state'); }
   catch(e){ $('#view').innerHTML = `<div class="loading card"><h2>Sem conexão com o analisador</h2><p class="sub">${esc(e.message)}. Abra o dashboard pelo atalho "Analisar disco C.bat" (o link tem uma chave de acesso).</p></div>`; return; }
   renderTop();
-  if(S.state.status === 'ready'){ D = await api('/api/data'); initData(); S.freed = S.state.freed || 0; render(); loadDrive(); }
+  if(S.state.status === 'ready'){ D = await api('/api/data'); initData(); S.freed = S.state.freed || 0; render(); animateView(); loadDrive(); }
   else if(S.state.status === 'error'){ $('#view').innerHTML = `<div class="loading card"><h2>A análise falhou</h2><p class="sub">${esc(S.state.error)}</p><button class="tbtn white" data-act="rescan">Tentar de novo</button></div>`; }
   else { $('#view').innerHTML = vLoading(S.state); renderNav(); setTimeout(poll, 600); }
 }
 $('#logo').innerHTML = ic('logo', 34);
 setTheme(store.get('theme', 'dark'));
-if(LIVE){ renderNav(); poll(); } else { initData(); render(); }
+if(LIVE){ renderNav(); poll(); } else { initData(); render(); animateView(); }
 </script>
 </body>
 </html>
