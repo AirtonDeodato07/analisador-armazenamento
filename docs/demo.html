@@ -468,7 +468,7 @@ const S = {
   catMode: store.get('catMode','cards'), progMode: store.get('progMode','cards'), mgrMode: store.get('mgrMode','list'),
   q:'', fcats:new Set(), sort:'size-desc', page:0,
   pq:'', psort:'size', pkind:'all',
-  sel:new Map(), excl:new Set(), open:new Set(['cache']),
+  sel:new Map(), excl:new Set(), open:new Set(['cache']), driveDone:new Set(), rescanning:false,
   mpath:null, mlist:null, msort:'size', mhidden:false, mloading:false,
   state:null, drive:null, freed:0
 };
@@ -564,7 +564,7 @@ function vOverview(){
   const disk = D.disk, usedPct = disk ? USED/disk.total*100 : null;
   const safe = suggestTotal('seguro'), review = suggestTotal('revisar');
   const appsTotal = CATS.filter(c => c.group === 'Programas e jogos').reduce((a,c) => a+c.size, 0);
-  const progs = D.progs.filter(p => p.size).slice(0, 7), pmax = progs[0]?.size || 1;
+  const progs = D.progs.filter(p => p.size).sort((a,b) => b.size - a.size).slice(0, 7), pmax = progs[0]?.size || 1;
   const kpis = `
     <div class="card kpi hero"><div class="kt">Espaço usado<button class="arrow" data-act="view" data-v="cats" aria-label="Ver categorias">${ic('arrow',18)}</button></div>
       <div class="kv"><strong>${fmtS(USED)}</strong>${delta(USED, D.prev?.used)}</div>
@@ -767,14 +767,14 @@ function vManager(){
 async function loadDir(path){
   S.mloading = true;
   try{ S.mlist = await api('/api/list?path=' + encodeURIComponent(path)); S.mpath = S.mlist.path; }
-  catch(e){ toast('Não foi possível abrir: ' + e.message); if(!S.mlist) S.mlist = {path, entries:[], parent:null}; }
+  catch(e){ toast('Não foi possível abrir: ' + e.message); S.mlist = {path, entries:[], parent:null}; S.mpath = path; }
   S.mloading = false;
   if(S.view === 'manager') renderManager();
 }
 function renderManager(){
   const area = $('#marea'); if(!area) return;
   const L = S.mlist;
-  if(!L || L.path !== S.mpath){ if(!S.mloading) loadDir(S.mpath); return; }
+  if(!L || L.path !== S.mpath){ if(!S.mloading) loadDir(S.mpath || D?.root || S.state?.root); return; }
   const parts = []; let acc = '';
   L.path.split(SEP).filter(Boolean).forEach((seg_, i) => { acc = i === 0 ? seg_ + SEP : (acc.endsWith(SEP) ? acc : acc + SEP) + seg_; parts.push([seg_, acc]); });
   const crumbs = `<div class="crumbs">${parts.map(([n,p],i) => `${i?'<span class="s">›</span>':''}<button data-act="goto" data-p="${esc(p)}">${esc(n)}</button>`).join('')}</div>`;
@@ -866,7 +866,7 @@ async function loadDrive(){
   try{ S.drive = await api('/api/drive'); }catch(e){ S.drive = {desktop:null, api:{configured:false, connected:false}, jobs:[], cred_file:'google_credentials.json'}; }
   const active = S.drive.jobs.some(j => j.status === 'na fila' || j.status === 'enviando');
   // remove do painel o que o Drive já apagou do computador
-  S.drive.jobs.forEach(j => { if(j.remove) j.items.forEach(it => { if(it.status === 'concluído') removeFromData([it.path]); }); });
+  if(D) S.drive.jobs.forEach(j => { if(j.remove) j.items.forEach(it => { if(it.status === 'concluído' && !S.driveDone.has(it.path)){ S.driveDone.add(it.path); removeFromData([it.path]); } }); });
   S.freed = Math.max(S.freed, 0);
   if(S.view === 'drive') { $('#view').innerHTML = vDrive(); }
   renderNav();
@@ -939,7 +939,9 @@ function removeFromData(paths){
   D.suggestions = D.suggestions.filter(s => s.total > 0 || s.items.length);
   D.progs.forEach(p => { const out = p.roots.filter(r => gone(r[0])); if(out.length){ p.size = Math.max(0, p.size - out.reduce((a,r) => a+r[1], 0)); p.roots = p.roots.filter(r => !gone(r[0])); } });
   if(S.mlist) S.mlist.entries = S.mlist.entries.filter(e => !gone(e.path));
-  S.mlist = S.mlist && {...S.mlist}; if(S.view === 'manager' && S.mlist) S.mlist.path = '__reload__';
+  if(S.mpath && gone(S.mpath)){ let p = S.mpath; while(gone(p)){ const up = p.replace(/[\\/][^\\/]*[\\/]?$/, ''); if(!up || up === p) break; p = /^[A-Za-z]:$/.test(up) ? up + SEP : up; } S.mpath = p; S.mlist = null; }
+  else if(S.mlist){ S.mlist = {...S.mlist}; if(S.view === 'manager') S.mlist.path = null; }
+  for(const k of [...S.sel.keys()]) if(gone(k)) S.sel.delete(k);
 }
 function sendToDrive(items){
   const d = S.drive;
@@ -1041,18 +1043,23 @@ const ACT = {
     if(s.action === 'drive') return ACT.todrive_items(items);
     confirmDelete(items, s.action === 'delete', s.title); },
   todrive_items: async items => { if(!S.drive) await loadDrive(); sendToDrive(items); },
-  cleansafe: () => { const items = D.suggestions.filter(s => s.risk === 'seguro' && s.action === 'delete').flatMap(s => ruleItems(s).map(it => ({path:it[0], size:it[1], dir:!!it[2]})));
+  cleansafe: () => { const excl = [...S.excl].map(k => k.slice(k.indexOf('|') + 1).toLowerCase());
+    const seen = new Set();
+    const items = D.suggestions.filter(s => s.risk === 'seguro' && s.action === 'delete').flatMap(s => ruleItems(s).map(it => ({path:it[0], size:it[1], dir:!!it[2]})))
+      .filter(it => { const l = it.path.toLowerCase(); if(seen.has(l) || excl.some(x => x === l || x.startsWith(l + SEP))) return false; seen.add(l); return true; });
     if(!items.length) return toast('Nada seguro para limpar.'); confirmDelete(items, true, 'Limpar tudo que é seguro?'); },
   emptybin: () => { PENDING = {kind:'bin'}; openModal(`<h2>Esvaziar a lixeira?</h2><p>Tudo o que está na Lixeira do Windows será apagado de vez.</p><div class="mact"><button class="tbtn fill" data-act="close">Cancelar</button><button class="tbtn danger" data-act="dobin">${ic('trash',16)} Esvaziar</button></div>`); },
   dobin: async () => { try{ await api('/api/empty-recycle', {}); const s = D.suggestions.find(x => x.id === 'lixeira'); if(s){ S.freed += s.total; s.total = 0; } D.suggestions = D.suggestions.filter(x => x.total > 0 || x.items.length); toast('Lixeira esvaziada'); }catch(e){ toast(e.message); } closeModal(); await refreshState(); render(); },
   cleanmgr: () => api('/api/cleanmgr', {}).then(() => toast('Limpeza de Disco aberta. Clique em "Limpar arquivos do sistema".')).catch(e => toast(e.message)),
   uninstall: async b => { try{ const r = await api('/api/uninstall', {id:+b.dataset.id}); toast(r.settings ? 'Abrimos Aplicativos instalados do Windows.' : 'Desinstalador aberto. Siga as instruções dele e depois reanalise.'); }catch(e){ toast(e.message); } },
-  rescan: async () => { const root = $('#rootsel')?.value || D?.root || S.state?.root; try{ await api('/api/scan', {root}); }catch(e){ return toast(e.message); } D = null; S.sel.clear(); S.mlist = null; S.mpath = null; poll(); },
+  rescan: async () => { if(S.rescanning) return; S.rescanning = true; const root = $('#rootsel')?.value || D?.root || S.state?.root;
+    try{ await api('/api/scan', {root}); }catch(e){ S.rescanning = false; return toast(e.message); }
+    D = null; S.sel.clear(); S.excl.clear(); S.open.clear(); S.fcats.clear(); S.page = 0; S.mlist = null; S.mpath = null; S.driveDone.clear(); S.rescanning = false; poll(); },
   driveconn: async () => { try{ const r = await api('/api/drive/connect', {}); window.open(r.url, '_blank', 'noopener'); toast('Faça login na nova aba. Esta tela atualiza sozinha.'); waitDrive(0); }catch(e){ toast(e.message); } },
   drivedisc: async () => { await api('/api/drive/disconnect', {}).catch(()=>{}); loadDrive(); },
   driverefresh: () => loadDrive(),
   jobcancel: async b => { await api('/api/drive/cancel', {id:b.dataset.id}).catch(()=>{}); loadDrive(); },
-  csv: () => { const q = v => '"' + String(v).replace(/"/g,'""') + '"';
+  csv: () => { const q = v => { let t = String(v); if(/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g,'""') + '"'; };
     const csv = '﻿' + ['Caminho;Categoria;Programa;Bytes;Tamanho'].concat(filesFiltered().map(r => [r[0], CATS[r[2]]?.name||'', r[3]>=0?D.progs[r[3]].name:'', r[1], fmt(r[1])].map(q).join(';'))).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); a.download = 'maiores-arquivos.csv'; document.body.appendChild(a); a.click(); a.remove(); }
 };
@@ -1071,13 +1078,14 @@ document.addEventListener('keydown', e => {
 document.addEventListener('submit', e => { if(e.target.id === 'pathform'){ e.preventDefault(); const v = $('#pathin').value.trim(); if(v){ S.mpath = v; S.mlist = null; renderManager(); } } });
 document.addEventListener('input', e => {
   const id = e.target.id;
+  if((id === 'fq' || id === 'gq') && !D){ S.q = e.target.value; return; }
   if(id === 'fq' || id === 'gq'){
     S.q = e.target.value; S.page = 0;
     if(id === 'gq' && S.view !== 'files'){ S.view = 'files'; store.set('view','files'); $('#view').innerHTML = vFiles(); renderNav(); renderFiles(); }
     else if(id === 'gq') renderFiles();
     else { $('#gq').value = S.q; const pos = e.target.selectionStart; renderFiles(); const n = $('#fq'); n.focus(); n.setSelectionRange(pos, pos); }
   }
-  if(id === 'pq'){ S.pq = e.target.value; renderProgs(); }
+  if(id === 'pq' && D){ S.pq = e.target.value; renderProgs(); }
 });
 document.addEventListener('change', e => {
   const id = e.target.id;
@@ -1093,13 +1101,15 @@ document.addEventListener('mousemove', e => { if(TIP.hidden) return; const w = T
 document.addEventListener('scroll', () => TIP.hidden = true, true);
 
 /* ---------------- boot */
+let pollTimer = null;
 async function poll(){
+  clearTimeout(pollTimer);
   try{ S.state = await api('/api/state'); }
   catch(e){ $('#view').innerHTML = `<div class="loading card"><h2>Sem conexão com o analisador</h2><p class="sub">${esc(e.message)}. Abra o dashboard pelo atalho "Analisar armazenamento.bat" (o link tem uma chave de acesso).</p></div>`; return; }
   renderTop();
   if(S.state.status === 'ready'){ D = await api('/api/data'); initData(); S.freed = S.state.freed || 0; render(); animateView(); loadDrive(); }
   else if(S.state.status === 'error'){ $('#view').innerHTML = `<div class="loading card"><h2>A análise falhou</h2><p class="sub">${esc(S.state.error)}</p><button class="tbtn white" data-act="rescan">Tentar de novo</button></div>`; }
-  else { $('#view').innerHTML = vLoading(S.state); renderNav(); setTimeout(poll, 600); }
+  else { $('#view').innerHTML = vLoading(S.state); renderNav(); pollTimer = setTimeout(poll, 600); }
 }
 $('#logo').innerHTML = ic('logo', 34);
 setTheme(store.get('theme', 'dark'));

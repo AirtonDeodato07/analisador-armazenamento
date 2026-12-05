@@ -16,7 +16,9 @@ import json
 import os
 import secrets
 import shutil
+import stat
 import string
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -35,12 +37,51 @@ class Cancelled(Exception):
     pass
 
 
+def list_files(src: str) -> tuple[list[str], list[str]]:
+    """Arquivos e subpastas de src, sem entrar em atalhos de pasta (junctions/links).
+    Dá erro se alguma pasta não puder ser lida, para nunca apagar algo que não foi enviado."""
+    files, dirs, stack = [], [], [src]
+    while stack:
+        d = stack.pop()
+        with os.scandir(d) as it:  # erro de leitura sobe: o envio falha e nada é apagado
+            for e in it:
+                st = e.stat(follow_symlinks=False)
+                if e.is_symlink() or getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    continue  # atalho: não envia e não apaga
+                if stat.S_ISDIR(st.st_mode):
+                    dirs.append(e.path)
+                    stack.append(e.path)
+                else:
+                    files.append(e.path)
+    return files, dirs
+
+
 # ---------------------------------------------------------------- Drive para computador
+_DRIVE_NAMES = ("Meu Drive", "My Drive", "Mi unidad", "Mon Drive", "Meine Ablage", "Il mio Drive", "Mijn Drive")
+
+
+def _volume_label(root: str) -> str:
+    if sys.platform != "win32":
+        return ""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(261)
+        if ctypes.windll.kernel32.GetVolumeInformationW(root, buf, 261, None, None, None, None, 0):
+            return buf.value
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 def desktop_folder() -> str | None:
+    """Pasta 'Meu Drive' do Google Drive para computador (disco virtual com o nome 'Google Drive')."""
     for letter in string.ascii_uppercase[3:]:
-        for name in ("Meu Drive", "My Drive", "Mi unidad", "Mon Drive", "Meine Ablage", "Il mio Drive", "Mijn Drive"):
-            p = f"{letter}:\\{name}"
-            if os.path.isdir(p):
+        root = f"{letter}:\\"
+        if not os.path.isdir(root):
+            continue
+        for name in _DRIVE_NAMES:
+            p = root + name
+            if os.path.isdir(p) and "google" in _volume_label(root).lower():
                 return p
     return None
 
@@ -66,11 +107,22 @@ def _unique(dest: str) -> str:
     return f"{base} ({i}){ext}"
 
 
-def copy_to_desktop(src: str, progress, cancel) -> str:
-    """Copia arquivo ou pasta para Meu Drive\\Analisador de Armazenamento, conferindo os tamanhos."""
+def _same_or_inside(a: str, b: str) -> bool:
+    a, b = os.path.normcase(os.path.abspath(a)), os.path.normcase(os.path.abspath(b))
+    return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
+
+
+def copy_to_desktop(src: str, progress, cancel) -> list[str]:
+    """Copia arquivo ou pasta para Meu Drive\\Analisador de Armazenamento, conferindo os tamanhos.
+    Retorna a lista de arquivos de origem que foram copiados e conferidos."""
     root = desktop_folder()
     if not root:
         raise RuntimeError("Google Drive para computador não encontrado.")
+    drive_letter = os.path.splitdrive(root)[0].upper()
+    whole_disk = drive_letter != os.environ.get("SystemDrive", "C:").upper()  # disco virtual só do Drive (ex.: G:)
+    if (_same_or_inside(src, root) or _same_or_inside(root, src)
+            or (whole_disk and os.path.splitdrive(os.path.abspath(src))[0].upper() == drive_letter)):
+        raise RuntimeError("Este item já está no Google Drive.")
     target_dir = os.path.join(root, FOLDER_NAME)
     os.makedirs(target_dir, exist_ok=True)
     dest = _unique(os.path.join(target_dir, os.path.basename(src.rstrip(os.sep))))
@@ -91,13 +143,15 @@ def copy_to_desktop(src: str, progress, cancel) -> str:
             raise RuntimeError(f"Cópia incompleta: {a}")
 
     if os.path.isdir(src):
-        for d, _, fs in os.walk(src):
-            for f in fs:
-                a = os.path.join(d, f)
-                copy_file(a, os.path.join(dest, os.path.relpath(a, src)))
-    else:
-        copy_file(src, dest)
-    return dest
+        files, dirs = list_files(src)
+        os.makedirs(dest, exist_ok=True)
+        for d in dirs:
+            os.makedirs(os.path.join(dest, os.path.relpath(d, src)), exist_ok=True)
+        for a in files:
+            copy_file(a, os.path.join(dest, os.path.relpath(a, src)))
+        return files
+    copy_file(src, dest)
+    return [src]
 
 
 # ---------------------------------------------------------------- conta Google (API)
@@ -154,6 +208,8 @@ class DriveAPI:
             raise RuntimeError("Pedido de login expirado. Tente conectar de novo.")
         verifier, redirect_uri, _ = pend
         c = self.client()
+        if not c:
+            raise RuntimeError("Arquivo google_credentials.json não encontrado.")
         tok = self._post_form("https://oauth2.googleapis.com/token", {
             "client_id": c["client_id"], "client_secret": c.get("client_secret", ""), "code": code,
             "code_verifier": verifier, "redirect_uri": redirect_uri, "grant_type": "authorization_code"})
@@ -201,6 +257,8 @@ class DriveAPI:
             c = self.client()
             if not c:
                 raise RuntimeError("Arquivo google_credentials.json não encontrado.")
+            if not self._token.get("refresh_token"):
+                raise RuntimeError("Login do Google expirou. Desconecte e conecte a conta de novo.")
             new = self._post_form("https://oauth2.googleapis.com/token", {
                 "client_id": c["client_id"], "client_secret": c.get("client_secret", ""),
                 "refresh_token": self._token["refresh_token"], "grant_type": "refresh_token"})
@@ -252,7 +310,6 @@ class DriveAPI:
                                {"name": os.path.basename(path), "parents": [parent]},
                                {"X-Upload-Content-Length": str(size)})
         loc = urllib.parse.urlsplit(headers["Location"])
-        md5 = hashlib.md5()
         conn = http.client.HTTPSConnection(loc.netloc, timeout=120)
         sel = loc.path + ("?" + loc.query if loc.query else "")
         result = None
@@ -262,38 +319,51 @@ class DriveAPI:
                 while True:
                     if cancel():
                         raise Cancelled()
+                    f.seek(pos)
                     buf = f.read(CHUNK)
+                    if not buf and pos < size:
+                        raise RuntimeError(f"O arquivo mudou durante o envio: {path}")
                     end = pos + len(buf) - 1
                     rng = f"bytes {pos}-{end}/{size}" if buf else f"bytes */{size}"
-                    md5.update(buf)
                     conn.request("PUT", sel, body=buf, headers={"Authorization": f"Bearer {self.access_token()}",
                                                                  "Content-Length": str(len(buf)), "Content-Range": rng})
                     resp = conn.getresponse()
                     data = resp.read()
                     if resp.status in (200, 201):
-                        result = json.loads(data)
-                        progress(len(buf))
+                        result = json.loads(data or b"{}")
+                        progress(size - pos)
                         break
                     if resp.status != 308:
                         raise RuntimeError(f"Envio falhou ({resp.status}): {data[:200].decode(errors='ignore')}")
-                    progress(len(buf))
-                    pos = end + 1
+                    # o Google diz até onde guardou (pode ser menos que o pedaço enviado)
+                    rh = resp.getheader("Range")  # ex.: "bytes=0-16777215"
+                    new_pos = int(rh.rsplit("-", 1)[1]) + 1 if rh else 0
+                    if new_pos <= pos and buf:
+                        raise RuntimeError("O Google Drive não aceitou o envio; tente de novo mais tarde.")
+                    progress(new_pos - pos)
+                    pos = new_pos
         finally:
             conn.close()
-        if result.get("md5Checksum") and result["md5Checksum"] != md5.hexdigest():
+        md5 = hashlib.md5()
+        with open(path, "rb") as f:
+            for buf in iter(lambda: f.read(CHUNK), b""):
+                md5.update(buf)
+        if not result.get("md5Checksum") or result["md5Checksum"] != md5.hexdigest() \
+                or int(result.get("size", -1)) != size or os.path.getsize(path) != size:
             raise RuntimeError(f"Conferência falhou para {path}: o arquivo no Drive é diferente do original.")
         return result
 
-    def upload(self, src, progress, cancel):
-        """Envia arquivo ou pasta para 'Analisador de Armazenamento' no Drive. Retorna quando tudo foi conferido."""
+    def upload(self, src, progress, cancel) -> list[str]:
+        """Envia arquivo ou pasta para 'Analisador de Armazenamento' no Drive.
+        Retorna a lista de arquivos de origem enviados e conferidos."""
         base = self.folder(FOLDER_NAME)
         if os.path.isdir(src):
-            top = self.folder(os.path.basename(src.rstrip(os.sep)), base)
-            ids = {src: top}
-            for d, dirs, fs in os.walk(src):
-                for sub in dirs:
-                    ids[os.path.join(d, sub)] = self.folder(sub, ids[d])
-                for f in fs:
-                    self.upload_file(os.path.join(d, f), ids[d], progress, cancel)
-        else:
-            self.upload_file(src, base, progress, cancel)
+            files, dirs = list_files(src)
+            ids = {src: self.folder(os.path.basename(src.rstrip(os.sep)), base)}
+            for d in sorted(dirs, key=len):
+                ids[d] = self.folder(os.path.basename(d), ids[os.path.dirname(d)])
+            for f in files:
+                self.upload_file(f, ids[os.path.dirname(f)], progress, cancel)
+            return files
+        self.upload_file(src, base, progress, cancel)
+        return [src]

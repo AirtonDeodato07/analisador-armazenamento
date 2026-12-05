@@ -104,7 +104,7 @@ Marque itens em qualquer tela e use a barra de baixo: **Mostrar**, **Mover para 
 - **Nunca apaga:** raízes de disco; a pasta do Windows e **tudo dentro dela**; as pastas Program Files, ProgramData, AppData, Temp e suas pastas pessoais (Documentos, Downloads, Desktop, Imagens…) **em si** (o que está dentro delas pode ser apagado item por item); `pagefile.sys`/`hiberfil.sys`; a Lixeira; e a pasta do próprio analisador.
 - Arquivos em uso são pulados.
 - "Revisar" vai para a Lixeira do Windows (dá para recuperar); só "Seguro" e "Apagar de vez" apagam direto.
-- No envio para o Drive, o original só é apagado depois de conferir a cópia (tamanho no Drive para computador, MD5 pela conta Google).
+- No envio para o Drive, só são apagados os arquivos que foram copiados e conferidos (tamanho no Drive para computador; MD5 e tamanho pela conta Google). Atalhos de pasta não são seguidos, e arquivos criados durante o envio ficam no computador.
 
 ## Google Drive
 
@@ -134,7 +134,7 @@ docs/                    página do projeto (GitHub Pages)
 
 - **Detecção de programas:** manifestos da Steam (`appmanifest`, `libraryfolders.vdf`), da Epic (`.item`), pasta `XboxGames`, chaves *Uninstall* do registro, lista `KNOWN` com mais de 40 programas e comparação de nomes de pastas no AppData/ProgramData.
 - **Agrupamento:** cada pasta herda o dono da pasta acima; a raiz mais próxima ganha.
-- **Duplicados:** mesmo tamanho + hash do primeiro e do último 1 MB.
+- **Duplicados:** mesmo tamanho, depois hash do começo e do fim e, por fim, do arquivo inteiro (só é chamado de cópia se o conteúdo for idêntico).
 - **Histórico:** cada análise fica em `relatorios/historico.json` para comparar com a próxima.
 
 ## Perguntas frequentes

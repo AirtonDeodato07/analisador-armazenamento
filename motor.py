@@ -142,7 +142,15 @@ NEVER_LEFTOVER = {"Playwright (navegadores de teste)", "Node.js e npm", "Python"
 PROJECT_JUNK = {"node_modules", ".next", ".turbo", ".parcel-cache", ".nuxt", ".svelte-kit"}
 # Pastas com nome de "cache"/"logs" que NÃO são lixo: código de bibliotecas (pip\_vendor\cachecontrol\caches,
 # undici\lib\web\cache), histórico do git (.git\logs), plugins instalados (.claude\plugins\cache) etc.
-UNSAFE_SEGMENTS = {"site-packages", "dist-packages", "node_modules", ".git", "_vendor", "vendor", "plugins"}
+UNSAFE_SEGMENTS = {"site-packages", "dist-packages", "node_modules", ".git", "_vendor", "vendor", "plugins",
+                   # login das contas Microsoft/Store/Xbox e licenças de vídeo (PlayReady/Widevine)
+                   "tokenbroker", "mediafoundationcdmstore", "widevinecdm",
+                   # mundos/saves de jogos (um mundo pode se chamar "Temp" ou "Cache")
+                   "saves", "savegames", "saved games",
+                   # bancos de dados de apps (.log aqui é parte dos dados, não log)
+                   "indexeddb", "local storage", "session storage", "leveldb", "databases",
+                   # histórico de conversas de clientes de chat fica em "logs"
+                   "hexchat", ".purple", "pidgin", "mirc", "quassel", "weechat"}
 UNSAFE_JUNK = {L(p) for p in (
     os.path.join(LOCAL, "Microsoft", "Windows", "WebCache"),      # banco do Windows (histórico/cookies), fica travado
     os.path.join(LOCAL, "Microsoft", "Windows", "Caches"),        # cache de fontes do Windows
@@ -232,6 +240,8 @@ KNOWN = [
     ("Codex", "app", [], ["%HOME%\\.codex"]),
     ("Ollama (modelos de IA)", "app", ["ollama"], ["%HOME%\\.ollama", "%LOCAL%\\Programs\\Ollama", "%LOCAL%\\Ollama"]),
 ]
+BROAD_DIRS = {"games", "jogos", "steamlibrary", "steam", "epic games", "program files", "program files (x86)",
+              "programs", "programas", "apps", "aplicativos", "xboxgames", "gog games", "software", "tools"}
 GENERIC_WORDS = {"microsoft", "windows", "google", "adobe", "intel", "update", "common", "files", "program", "games",
                  "electronic", "visual", "driver", "drivers", "software", "studio", "service", "runtime", "player",
                  "launcher", "client", "tools", "system", "steam", "desktop", "online", "realtek", "native", "mozilla",
@@ -274,12 +284,12 @@ class Programs:
     # -- registro de programas
     def _new(self, name, kind="app", **kw):
         p = {"name": name, "kind": kind, "publisher": "", "version": "", "uninstall": "", "est": 0,
-             "installed": False, "source": "", "keys": set(), "id": len(self.items)}
+             "installed": False, "source": "", "keys": set(), "wkeys": set(), "id": len(self.items)}
         p.update({k: v for k, v in kw.items() if v})
         p["keys"] = set(p["keys"]) | {norm(clean_name(name))}
         w = norm(clean_name(name).split(" ")[0]) if clean_name(name).split(" ") else ""
-        if len(w) >= 5 and w not in GENERIC_WORDS:
-            p["keys"].add(w)
+        if len(w) >= 5 and w not in GENERIC_WORDS and w not in p["keys"]:
+            p["wkeys"].add(w)  # ex.: "fortnite" de "Fortnite Battle Royale": só casa com pasta de nome igual
         p["keys"].discard("")
         self.items.append(p)
         self._keys = []
@@ -294,7 +304,7 @@ class Programs:
             for key in p["keys"]:
                 if k == key:
                     return p
-                if len(key) >= 5 and k.startswith(key) and len(key) > best_len:
+                if len(key) >= 6 and k.startswith(key) and len(key) > best_len:
                     best, best_len = p, len(key)
         return best
 
@@ -305,6 +315,9 @@ class Programs:
         pl = L(path)
         if pl in GENERIC_LOCS or pl in self.roots or not os.path.isdir(path):
             return False
+        rest = os.path.splitdrive(pl)[1].strip(os.sep)
+        if not rest or (os.sep not in rest and rest in BROAD_DIRS):
+            return False  # raiz de disco ou pasta que junta vários programas
         self.roots[pl] = len(self.root_list)
         self.root_list.append([path, p["id"]])
         p["keys"].add(norm(os.path.basename(path)))
@@ -315,7 +328,14 @@ class Programs:
 
     def key_index(self):
         if not self._keys:
-            ks = [(k, p["id"]) for p in self.items for k in p["keys"] if len(k) >= 3]
+            ks = [(k, p["id"], False) for p in self.items for k in p["keys"] if len(k) >= 3]
+            full = {k for k, _, _ in ks}
+            # primeira palavra: só se nenhum outro programa usa a mesma palavra
+            wcount = defaultdict(int)
+            for p in self.items:
+                for w in p["wkeys"]:
+                    wcount[w] += 1
+            ks += [(w, p["id"], True) for p in self.items for w in p["wkeys"] if wcount[w] == 1 and w not in full]
             self._keys = sorted(ks, key=lambda x: -len(x[0]))
         return self._keys
 
@@ -323,8 +343,12 @@ class Programs:
         f = norm(folder_name)
         if not f or f in GENERIC_DIRS:
             return None
-        for k, pid in self.key_index():
-            if f == k or (len(k) >= 5 and f.startswith(k)) or (len(f) >= 6 and k.startswith(f)):
+        keys = self.key_index()
+        for k, pid, _ in keys:  # nome exato ganha de qualquer prefixo
+            if f == k:
+                return self.items[pid]
+        for k, pid, word_only in keys:
+            if not word_only and ((len(k) >= 6 and f.startswith(k)) or (len(f) >= 6 and k.startswith(f))):
                 return self.items[pid]
         return None
 
@@ -514,6 +538,7 @@ def detect_programs() -> Programs:
 # ---------------------------------------------------------------- varredura
 FL_DL, FL_USER, FL_TEMPDIR = 1, 2, 4
 DAY = 86400
+IS_WIN = sys.platform == "win32"
 
 
 def _dir_ctx_full(path: str):
@@ -609,6 +634,11 @@ def scan(root: str, programs: Programs, progress=None, folder_depth: int = 5, ca
                         nl = e.name.lower()
                         c_rid = roots_map.get(pl, rid)
                         c_dircat = EXACT_DIRCAT.get(pl, dircat)
+                        if not os.path.splitdrive(d_l)[1].strip(os.sep):  # pasta na raiz de qualquer disco
+                            if nl == "$recycle.bin":
+                                c_dircat = "lixeira"
+                            elif nl in ("system volume information", "recovery", "$winreagent"):
+                                c_dircat = "sistema"
                         c_flags = flags & ~FL_TEMPDIR
                         if pl == DOWNLOADS_L:
                             c_flags |= FL_DL
@@ -659,6 +689,8 @@ def scan(root: str, programs: Programs, progress=None, folder_depth: int = 5, ca
                 nl = e.name.lower()
                 ext = os.path.splitext(nl)[1]
                 f_junk = junk
+                # no Windows st_ctime é a data de criação: um arquivo extraído agora pode ter data de modificação antiga
+                touched = max(st.st_mtime, getattr(st, "st_birthtime", st.st_ctime) if IS_WIN else st.st_mtime)
                 # categoria
                 if dircat == "lixeira":
                     cat = "lixeira"
@@ -688,16 +720,17 @@ def scan(root: str, programs: Programs, progress=None, folder_depth: int = 5, ca
                     jt = junk_dirs[(f_junk, junk_root)]
                     jt[0] += size
                     jt[1] += 1
-                    if st.st_mtime > junk_newest.get((f_junk, junk_root), 0):
-                        junk_newest[(f_junk, junk_root)] = st.st_mtime
+                    if touched > junk_newest.get((f_junk, junk_root), 0):
+                        junk_newest[(f_junk, junk_root)] = touched
                     junk_totals[f_junk][0] += size
                     junk_totals[f_junk][1] += 1
                 else:
                     rule = None
-                    age = now - st.st_mtime
+                    age = now - touched
                     if flags & FL_TEMPDIR:
                         rule = "temp" if age > MIN_AGE_DAYS["temp"] * DAY else None
-                    elif (dircat not in ("sistema",) and (ext == ".dmp" or (ext in (".log", ".etl") and size >= 5 << 20))
+                    elif (dircat in ("appdata", "programas") and not flags & FL_USER
+                          and (ext == ".dmp" or (ext in (".log", ".etl") and size >= 5 << 20))
                           and not unsafe_junk(d_l)):
                         rule = "logs"
                     elif (flags & FL_DL and age > MIN_AGE_DAYS["downloads"] * DAY
@@ -774,6 +807,14 @@ def _quick_hash(path, size):
     return h.hexdigest()
 
 
+def _full_hash(path):
+    h = hashlib.blake2b(digest_size=20)
+    with open(path, "rb") as f:
+        for buf in iter(lambda: f.read(8 << 20), b""):
+            h.update(buf)
+    return h.hexdigest()
+
+
 def find_duplicates(dup_cand, limit=4000, cancel=None):
     groups = sorted(((s, ps) for s, ps in dup_cand.items() if len(ps) > 1), key=lambda x: -x[0])
     out = []
@@ -788,7 +829,18 @@ def find_duplicates(dup_cand, limit=4000, cancel=None):
                 hashed += 1
             except OSError:
                 pass
+        confirmed = defaultdict(list)
         for same in buckets.values():
+            if len(same) < 2:
+                continue
+            for p, mt in same:  # começo e fim iguais: confere o arquivo inteiro antes de chamar de cópia
+                if cancel and cancel():
+                    break
+                try:
+                    confirmed[_full_hash(p)].append((p, mt))
+                except OSError:
+                    pass
+        for same in confirmed.values():
             if len(same) < 2:
                 continue
             # mantém a cópia que não está em Downloads e é a mais antiga
@@ -855,6 +907,12 @@ def build_suggestions(r, programs: Programs, dups, root_sizes):
         s["items"].sort(key=lambda x: -x[1])
         s["items_total"] = len(s["items"])
         s["items"] = s["items"][:400]
+        if s["action"] in ("delete", "recycle", "drive"):
+            # só os 400 maiores itens são listados e apagados: o total mostrado é o deles
+            listed = sum(x[1] for x in s["items"])
+            if listed < s["total"]:
+                s["total_all"] = s["total"]
+                s["total"] = listed
         if s["total"] > 0 or s["items"]:
             out.append(s)
     order = {"seguro": 0, "revisar": 1, "sistema": 2}
@@ -907,7 +965,7 @@ def build_data(r, programs: Programs, disk, prev, dups) -> dict:
     for s, p, c, rid in r["top_files"] + [x for h in r["top_by_cat"].values() for x in h]:
         seen[p] = (s, c, rid)
     files = sorted(([p, s, cidx[c], pidx.get(programs.root_list[rid][1], -1) if rid >= 0 else -1]
-                    for p, (s, c, rid) in seen.items()), key=lambda x: -x[1])
+                    for p, (s, c, rid) in seen.items() if c in cidx), key=lambda x: -x[1])
 
     root = r["root"]
     top_folders = sorted(((p, s) for p, s in r["folder_size"].items() if p != root and os.path.dirname(p) == root),

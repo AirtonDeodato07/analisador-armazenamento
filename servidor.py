@@ -7,6 +7,7 @@ sites abertos no navegador não conseguem apagar nada.
 from __future__ import annotations
 
 import ctypes
+import html as htmlmod
 import json
 import os
 import queue
@@ -44,25 +45,87 @@ def _protected_set():
 
 
 PROTECTED = _protected_set()
+# pastas em que nada pode ser apagado, nem dentro delas
+_SD = motor.SYSDRIVE
+PROTECTED_TREES = {motor.L(p) for p in (
+    motor.WINDIR, os.path.join(_SD, "Recovery"), os.path.join(_SD, "Boot"), os.path.join(_SD, "EFI"),
+    os.path.join(motor.PF, "WindowsApps"), os.path.join(motor.PF, "Windows Defender"),
+    os.path.join(motor.PF86, "Windows Defender"), os.path.join(motor.PF, "Common Files", "microsoft shared"),
+    os.path.join(motor.PROGDATA, "Microsoft"),
+)}
+# dentro de ProgramData\Microsoft só logs e relatórios de erro podem sair
+_TREE_ALLOWED_SEGMENTS = {"logs", "log", "wer"}
+PROTECTED_EXTRA = {motor.L(p) for p in (
+    os.path.join(os.path.dirname(motor.HOME), "Default"), os.path.join(os.path.dirname(motor.HOME), "Public"),
+    os.path.join(motor.PF, "Common Files"), os.path.join(motor.PF86, "Common Files"),
+)}
 
 
-def protected(path: str) -> str | None:
-    pl = motor.L(path)
-    if not os.path.isabs(path):
-        return "caminho inválido"
+def _long_path(path: str) -> str:
+    """Troca nomes curtos 8.3 (C:\\PROGRA~1) pelo nome completo."""
+    if sys.platform != "win32" or "~" not in path:
+        return path
+    try:
+        buf = ctypes.create_unicode_buffer(32768)
+        n = ctypes.windll.kernel32.GetLongPathNameW(path, buf, len(buf))
+        return buf.value if 0 < n < len(buf) else path
+    except Exception:  # noqa: BLE001
+        return path
+
+
+def _protected_one(pl: str) -> str | None:
     drive, rest = os.path.splitdrive(pl)
     if not rest.strip(os.sep):
         return "não é permitido apagar a raiz de um disco"
-    if pl == motor.WINDIR_L or pl.startswith(motor.WINDIR_L + os.sep):
-        return "pasta do Windows"
-    if pl in PROTECTED:
+    for t in PROTECTED_TREES:
+        if pl == t or pl.startswith(t + os.sep):
+            if t != motor.L(os.path.join(motor.PROGDATA, "Microsoft")) or pl == t or not (
+                    _TREE_ALLOWED_SEGMENTS & set(pl[len(t) + 1:].split(os.sep))):
+                return "pasta do Windows ou do sistema"
+    if pl in PROTECTED or pl in PROTECTED_EXTRA:
         return "pasta essencial do sistema ou do usuário"
+    # apagar uma pasta "mãe" apagaria junto as pastas protegidas que estão dentro dela
+    for x in PROTECTED | PROTECTED_EXTRA | PROTECTED_TREES:
+        if x.startswith(pl + os.sep):
+            return "contém pastas essenciais do sistema ou do usuário"
     if os.path.basename(pl) in motor.SYSTEM_MEM or "$recycle.bin" in pl or "system volume information" in pl:
         return "arquivo do sistema"
     here = motor.L(str(HERE))
     if pl == here or pl.startswith(here + os.sep) or here.startswith(pl + os.sep):
         return "pasta do próprio analisador"
     return None
+
+
+def protected(path: str) -> str | None:
+    if not isinstance(path, str) or not path or not os.path.isabs(path):
+        return "caminho inválido"
+    # só caminhos comuns de disco local: nada de \\?\, \\.\, rede (\\servidor\) ou fluxos alternativos (arq:fluxo)
+    if path.startswith(("\\\\", "//")) or ":" in path[2:] or "\0" in path:
+        return "caminho não suportado"
+    if not os.path.splitdrive(path)[0]:
+        return "caminho inválido"
+    pl = motor.L(_long_path(os.path.abspath(path)))
+    why = _protected_one(pl)
+    if why:
+        return why
+    # se for um atalho de pasta (junction/link), confere também para onde ele aponta
+    try:
+        real = motor.L(os.path.realpath(path))
+    except (OSError, ValueError):
+        real = pl
+    if real != pl and not real.startswith("\\\\"):
+        why = _protected_one(real)
+        if why:
+            return why + " (atalho)"
+    return None
+
+
+def _is_link(path: str) -> bool:
+    try:
+        st = os.stat(path, follow_symlinks=False)
+    except OSError:
+        return False
+    return os.path.islink(path) or bool(getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
 def path_size(path: str) -> int:
@@ -124,6 +187,9 @@ def delete_permanent(path: str):
             func(p)
         except OSError:
             pass  # em uso: fica para trás, o resto é apagado
+    if _is_link(path) and os.path.isdir(path):
+        os.rmdir(path)  # junction/link de pasta: remove só o atalho, nunca o destino
+        return
     if os.path.isdir(path) and not os.path.islink(path):
         if sys.version_info >= (3, 12):
             shutil.rmtree(path, onexc=onerror)
@@ -135,6 +201,28 @@ def delete_permanent(path: str):
         except PermissionError:
             os.chmod(path, stat.S_IWRITE)
             os.remove(path)
+
+
+def delete_sent(src: str, sent: list[str]):
+    """Apaga só os arquivos que foram enviados e conferidos; depois remove as pastas que ficaram vazias.
+    Arquivos novos criados durante o envio, ou que não foram enviados, ficam onde estão."""
+    for f in sent:
+        try:
+            os.remove(f)
+        except PermissionError:
+            try:
+                os.chmod(f, stat.S_IWRITE)
+                os.remove(f)
+            except OSError:
+                pass
+        except OSError:
+            pass
+    if os.path.isdir(src) and not os.path.islink(src):
+        for d, _, _ in sorted(os.walk(src), key=lambda x: len(x[0]), reverse=True):
+            try:
+                os.rmdir(d)  # só remove se estiver vazia
+            except OSError:
+                pass
 
 
 def empty_recycle_bin():
@@ -171,6 +259,7 @@ class App:
         self.freed = 0
         self.drive = gdrive.DriveAPI()
         self.jobs = {}
+        self.jobs_lock = threading.Lock()
         self.job_q = queue.Queue()
         threading.Thread(target=self._job_worker, daemon=True).start()
 
@@ -257,8 +346,11 @@ class App:
 
     def forget(self, path: str, size: int):
         """Desconta o espaço apagado do tamanho das pastas (para o gerenciador ficar certo)."""
-        if not self.r or size <= 0:
-            return
+        with self.lock:
+            if size > 0 and self.r:
+                self._forget(path, size)
+
+    def _forget(self, path: str, size: int):
         fs = self.r["folder_size"]
         fs.pop(path, None)
         p = os.path.dirname(path)
@@ -291,17 +383,22 @@ class App:
                 left = path_size(p) if os.path.lexists(p) else 0
                 freed = max(0, before - left)
                 self.forget(p, freed)
-                self.freed += freed if permanent else 0
+                if permanent:
+                    self._add_freed(freed)
                 results.append({"path": p, "ok": False, "freed": freed, "error": str(e)})
                 continue
             left = path_size(p) if os.path.lexists(p) else 0
             freed = max(0, before - left)
             self.forget(p, freed)
             if permanent:
-                self.freed += freed
+                self._add_freed(freed)
             results.append({"path": p, "ok": left == 0, "freed": freed, "partial": left > 0,
                             "error": f"{left} bytes em uso ficaram para trás" if left else None})
         return results
+
+    def _add_freed(self, n: int):
+        with self.lock:
+            self.freed += max(0, n)
 
     # -- envio ao Google Drive (fila em segundo plano)
     def add_job(self, paths, target: str, remove: bool):
@@ -310,20 +407,25 @@ class App:
         for p in paths:
             p = os.path.abspath(p)
             why = protected(p) if remove else None
+            if not why and _is_link(p):
+                why = "atalho de pasta (envie a pasta de verdade)"
             if why:
                 items.append({"path": p, "size": 0, "status": "erro", "error": f"Bloqueado: {why}"})
             else:
                 items.append({"path": p, "size": path_size(p), "status": "na fila", "error": None})
         job = {"id": jid, "target": target, "remove": remove, "items": items, "done": 0,
                "total": sum(i["size"] for i in items), "status": "na fila", "freed": 0, "cancel": False,
-               "created": datetime.now().strftime("%H:%M")}
-        self.jobs[jid] = job
+               "created": datetime.now().strftime("%H:%M"), "seq": time.time()}
+        with self.jobs_lock:
+            self.jobs[jid] = job
         self.job_q.put(jid)
         return job
 
     def _job_worker(self):
         while True:
-            job = self.jobs.get(self.job_q.get())
+            jid = self.job_q.get()
+            with self.jobs_lock:
+                job = self.jobs.get(jid)
             if not job or job["cancel"]:
                 continue
             job["status"] = "enviando"
@@ -341,16 +443,19 @@ class App:
                 it["status"] = "enviando"
                 try:
                     if job["target"] == "desktop":
-                        gdrive.copy_to_desktop(it["path"], progress, cancel)
+                        sent = gdrive.copy_to_desktop(it["path"], progress, cancel)
                     else:
-                        self.drive.upload(it["path"], progress, cancel)
+                        sent = self.drive.upload(it["path"], progress, cancel)
                     if job["remove"]:
                         before = it["size"]
-                        delete_permanent(it["path"])
+                        delete_sent(it["path"], sent)
                         left = path_size(it["path"]) if os.path.lexists(it["path"]) else 0
-                        self.forget(it["path"], before - left)
-                        job["freed"] += before - left
-                        self.freed += before - left
+                        freed = max(0, before - left)
+                        self.forget(it["path"], freed)
+                        job["freed"] += freed
+                        self._add_freed(freed)
+                        if left:
+                            it["error"] = "alguns arquivos ficaram no computador (em uso, novos ou atalhos)"
                     it["status"] = "concluído"
                 except gdrive.Cancelled:
                     it["status"] = "cancelado"
@@ -361,7 +466,10 @@ class App:
                 "concluído com erros" if any(i["status"] == "erro" for i in job["items"]) else "concluído")
 
     def jobs_public(self):
-        return [{k: v for k, v in j.items() if k != "cancel"} for j in sorted(self.jobs.values(), key=lambda j: j["created"], reverse=True)]
+        with self.jobs_lock:
+            jobs = list(self.jobs.values())
+        return [{k: (list(map(dict, v)) if k == "items" else v) for k, v in j.items() if k != "cancel"}
+                for j in sorted(jobs, key=lambda j: j["seq"], reverse=True)]
 
 
 # ---------------------------------------------------------------- HTTP
@@ -420,9 +528,10 @@ def make_handler(app: App, token: str, port_ref: list):
                 except Exception as e:  # noqa: BLE001
                     msg = f"Não foi possível conectar: {e}"
                 page = (f"<!doctype html><meta charset=utf-8><title>Google Drive</title><body style='font:16px system-ui;"
-                        f"background:#08080a;color:#eee;display:grid;place-items:center;height:100vh'><p>{msg}</p>"
-                        f"<script>setTimeout(()=>{{try{{window.opener&&window.opener.postMessage('drive-ok','*')}}catch(e){{}}}},200)</script>")
-                return self._send(200, page, "text/html; charset=utf-8")
+                        f"background:#08080a;color:#eee;display:grid;place-items:center;height:100vh'><p>{htmlmod.escape(msg)}</p>"
+                        f"<script>setTimeout(()=>{{try{{window.opener&&window.opener.postMessage('drive-ok',location.origin)}}catch(e){{}}}},200)</script>")
+                return self._send(200, page, "text/html; charset=utf-8",
+                                  {"Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'"})
             if not u.path.startswith("/api/"):
                 return self._send(404, {"error": "não encontrado"})
             if not self._auth():
@@ -473,6 +582,8 @@ def make_handler(app: App, token: str, port_ref: list):
                     return self._send(200, {"ok": True})
                 if u.path == "/api/open":
                     p = os.path.abspath(b["path"])
+                    if '"' in p or not os.path.lexists(p):
+                        return self._send(400, {"error": "caminho inválido"})
                     if os.path.isdir(p) and not b.get("select"):
                         os.startfile(p)
                     else:
@@ -487,6 +598,10 @@ def make_handler(app: App, token: str, port_ref: list):
                     if not cmd:
                         os.startfile("ms-settings:appsfeatures")
                     else:
+                        low = cmd.lower()
+                        if not cmd.startswith('"') and ".exe" in low and " " in cmd[:low.find(".exe")]:
+                            i = low.find(".exe") + 4  # caminho sem aspas com espaços: põe aspas no executável
+                            cmd = f'"{cmd[:i]}"{cmd[i:]}'
                         subprocess.Popen(cmd)
                     return self._send(200, {"ok": True, "settings": not cmd})
                 if u.path == "/api/drive/connect":
@@ -501,7 +616,8 @@ def make_handler(app: App, token: str, port_ref: list):
                     paths = [p for p in b.get("paths", []) if isinstance(p, str) and os.path.lexists(p)]
                     return self._send(200, app.add_job(paths, target, bool(b.get("remove"))))
                 if u.path == "/api/drive/cancel":
-                    j = app.jobs.get(b.get("id"))
+                    with app.jobs_lock:
+                        j = app.jobs.get(b.get("id"))
                     if j:
                         j["cancel"] = True
                     return self._send(200, {"ok": True})
