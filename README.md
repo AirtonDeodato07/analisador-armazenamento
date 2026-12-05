@@ -42,8 +42,9 @@ Programa gratuito e open source que analisa o disco, **soma todas as pastas de c
    ```bash
    git clone https://github.com/AirtonDeodato07/analisador-armazenamento.git
    ```
-2. Dê dois cliques em **`Analisar disco C.bat`**.
+2. Dê dois cliques em **`Analisar armazenamento.bat`**. Ele analisa o disco onde o Windows está instalado (seja C:, D: ou outro).
 3. O painel abre no navegador. **Deixe a janela preta aberta** enquanto usa; fechar a janela encerra o analisador.
+4. Para outro disco, escolha-o no seletor do topo do painel e clique em **Reanalisar**, ou arraste o disco/pasta para cima do `.bat`.
 
 Pela linha de comando:
 
@@ -144,7 +145,9 @@ docs/                    página do projeto (GitHub Pages)
 
 **A porta 8777 está ocupada.** Ele escolhe outra automaticamente, ou use `--porta`.
 
-**Funciona em outros idiomas do Windows?** Sim; as pastas são lidas pelas variáveis do sistema (`%LOCALAPPDATA%`, etc.). A interface está em português.
+**Funciona em qualquer computador? E se o Windows estiver no D:?** Sim. Nada depende da letra C:: o disco do sistema, Program Files, AppData e Temp vêm das variáveis do Windows (`%SystemDrive%`, `%ProgramFiles%`, `%LOCALAPPDATA%`…), e Downloads, Documentos, Desktop, Imagens, Vídeos e Música são lidos do registro, então funcionam mesmo se você os moveu para outro disco ou para o OneDrive. Jogos da Steam em outras bibliotecas (ex.: `D:\SteamLibrary`) também são encontrados. Se o disco pedido não existir, o analisador avisa em vez de abrir vazio.
+
+**Funciona em outros idiomas do Windows?** Sim, pelos mesmos motivos. A pasta do Google Drive é reconhecida como "Meu Drive", "My Drive", "Mi unidad", "Mon Drive", "Meine Ablage", "Il mio Drive" ou "Mijn Drive". A interface está em português.
 
 ## Contribuindo
 

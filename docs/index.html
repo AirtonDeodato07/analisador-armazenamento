@@ -201,7 +201,7 @@ details[open] p{animation:fadeUp .35s ease both}
     <div class="steps">
       <div class="step"><div><h3>Instale o Python (se ainda não tiver)</h3><p>Baixe em <a href="https://www.python.org/downloads/">python.org</a> e marque <b>"Add python.exe to PATH"</b> na instalação.</p></div></div>
       <div class="step"><div><h3>Baixe o analisador</h3><p><a href="https://github.com/AirtonDeodato07/analisador-armazenamento/archive/refs/heads/main.zip">Baixe o .zip</a> e extraia numa pasta, ou use <code>git clone https://github.com/AirtonDeodato07/analisador-armazenamento.git</code>.</p></div></div>
-      <div class="step"><div><h3>Dê dois cliques em <code>Analisar disco C.bat</code></h3><p>O painel abre no navegador em poucos segundos. Deixe a janela preta aberta enquanto usa; feche para encerrar.</p></div></div>
+      <div class="step"><div><h3>Dê dois cliques em <code>Analisar armazenamento.bat</code></h3><p>Ele analisa o disco onde o Windows está (C:, D: ou outro) e abre o painel no navegador. Para outro disco, escolha no topo do painel. Deixe a janela preta aberta enquanto usa; feche para encerrar.</p></div></div>
     </div>
 <pre><code>python analisador.py                         # analisa o disco do sistema
 python analisador.py D:\                     # outro disco
@@ -214,6 +214,7 @@ python analisador.py --relatorio r.html      # só um relatório HTML, sem açõ
     <details><summary>É seguro limpar o que ele marca como "Seguro"?</summary><p>Sim: são caches, temporários e logs que os programas recriam sozinhos. Feche os programas antes. Depois de limpar o cache de shaders da placa de vídeo, os jogos podem demorar um pouco mais para abrir na primeira vez.</p></details>
     <details><summary>Preciso conectar o Google Drive?</summary><p>Não, é opcional. Se você usa o Google Drive para computador (pasta "Meu Drive"), ele funciona sem configurar nada. Para enviar direto para a conta, siga os 5 passos do <a href="https://github.com/AirtonDeodato07/analisador-armazenamento#google-drive">README</a> para criar uma credencial gratuita.</p></details>
     <details><summary>Por que algumas pastas aparecem como "sem acesso"?</summary><p>São pastas protegidas do Windows. Rode o <code>.bat</code> como administrador para ler mais delas.</p></details>
+    <details><summary>Funciona em qualquer PC? E se o Windows estiver no D:?</summary><p>Sim. Nada depende da letra C:: o disco do sistema e as pastas do Windows vêm das configurações do próprio Windows, inclusive Downloads e Documentos movidos para outro disco ou para o OneDrive. Jogos da Steam em outros discos também aparecem, e qualquer disco pode ser escolhido no topo do painel.</p></details>
     <details><summary>Funciona no Mac ou Linux?</summary><p>A análise funciona, mas detecção de programas, lixeira e desinstalação são feitas para Windows.</p></details>
     <details><summary>Meu programa não foi reconhecido. E agora?</summary><p>Adicione-o à lista <code>KNOWN</code> em <code>motor.py</code> ou abra uma <a href="https://github.com/AirtonDeodato07/analisador-armazenamento/issues">issue</a> no GitHub.</p></details>
   </section>

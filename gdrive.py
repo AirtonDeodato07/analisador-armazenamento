@@ -38,7 +38,7 @@ class Cancelled(Exception):
 # ---------------------------------------------------------------- Drive para computador
 def desktop_folder() -> str | None:
     for letter in string.ascii_uppercase[3:]:
-        for name in ("Meu Drive", "My Drive"):
+        for name in ("Meu Drive", "My Drive", "Mi unidad", "Mon Drive", "Meine Ablage", "Il mio Drive", "Mijn Drive"):
             p = f"{letter}:\\{name}"
             if os.path.isdir(p):
                 return p

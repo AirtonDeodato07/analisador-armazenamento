@@ -1047,7 +1047,7 @@ const ACT = {
   dobin: async () => { try{ await api('/api/empty-recycle', {}); const s = D.suggestions.find(x => x.id === 'lixeira'); if(s){ S.freed += s.total; s.total = 0; } D.suggestions = D.suggestions.filter(x => x.total > 0 || x.items.length); toast('Lixeira esvaziada'); }catch(e){ toast(e.message); } closeModal(); await refreshState(); render(); },
   cleanmgr: () => api('/api/cleanmgr', {}).then(() => toast('Limpeza de Disco aberta. Clique em "Limpar arquivos do sistema".')).catch(e => toast(e.message)),
   uninstall: async b => { try{ const r = await api('/api/uninstall', {id:+b.dataset.id}); toast(r.settings ? 'Abrimos Aplicativos instalados do Windows.' : 'Desinstalador aberto. Siga as instruções dele e depois reanalise.'); }catch(e){ toast(e.message); } },
-  rescan: async () => { const root = $('#rootsel')?.value || D.root; try{ await api('/api/scan', {root}); }catch(e){ return toast(e.message); } D = null; S.sel.clear(); S.mlist = null; S.mpath = null; poll(); },
+  rescan: async () => { const root = $('#rootsel')?.value || D?.root || S.state?.root; try{ await api('/api/scan', {root}); }catch(e){ return toast(e.message); } D = null; S.sel.clear(); S.mlist = null; S.mpath = null; poll(); },
   driveconn: async () => { try{ const r = await api('/api/drive/connect', {}); window.open(r.url, '_blank', 'noopener'); toast('Faça login na nova aba. Esta tela atualiza sozinha.'); waitDrive(0); }catch(e){ toast(e.message); } },
   drivedisc: async () => { await api('/api/drive/disconnect', {}).catch(()=>{}); loadDrive(); },
   driverefresh: () => loadDrive(),
@@ -1095,7 +1095,7 @@ document.addEventListener('scroll', () => TIP.hidden = true, true);
 /* ---------------- boot */
 async function poll(){
   try{ S.state = await api('/api/state'); }
-  catch(e){ $('#view').innerHTML = `<div class="loading card"><h2>Sem conexão com o analisador</h2><p class="sub">${esc(e.message)}. Abra o dashboard pelo atalho "Analisar disco C.bat" (o link tem uma chave de acesso).</p></div>`; return; }
+  catch(e){ $('#view').innerHTML = `<div class="loading card"><h2>Sem conexão com o analisador</h2><p class="sub">${esc(e.message)}. Abra o dashboard pelo atalho "Analisar armazenamento.bat" (o link tem uma chave de acesso).</p></div>`; return; }
   renderTop();
   if(S.state.status === 'ready'){ D = await api('/api/data'); initData(); S.freed = S.state.freed || 0; render(); animateView(); loadDrive(); }
   else if(S.state.status === 'error'){ $('#view').innerHTML = `<div class="loading card"><h2>A análise falhou</h2><p class="sub">${esc(S.state.error)}</p><button class="tbtn white" data-act="rescan">Tentar de novo</button></div>`; }

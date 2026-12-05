@@ -38,7 +38,8 @@ def _protected_set():
                               motor.PF86, motor.DOWNLOADS, motor.DOCUMENTS, os.path.dirname(motor.HOME),
                               os.path.join(motor.HOME, "Desktop"), os.path.join(motor.HOME, "Pictures"),
                               os.path.join(motor.HOME, "Videos"), os.path.join(motor.HOME, "Music"),
-                              os.path.join(motor.LOCAL, "Packages"), os.path.join(motor.LOCAL, "Programs"))}
+                              os.path.join(motor.LOCAL, "Packages"), os.path.join(motor.LOCAL, "Programs"),
+                              *motor.USER_FOLDERS)}  # local real, mesmo se movidas para D:\ ou para o OneDrive
     return s | motor.TEMP_DIRS
 
 
@@ -180,6 +181,10 @@ class App:
                 return False
             if root:
                 self.root = os.path.abspath(root)
+            if not os.path.isdir(self.root):
+                self.status = "error"
+                self.error = f"O disco ou a pasta {self.root} não existe ou não está acessível. Escolha outro disco no topo da tela."
+                return True
             self.status = "scanning"
             self.error = None
             self.cancel_scan = False

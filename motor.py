@@ -33,8 +33,31 @@ PF86 = _env("ProgramFiles(x86)", r"C:\Program Files (x86)")
 WINDIR = _env("SystemRoot", r"C:\Windows")
 SYSDRIVE = _env("SystemDrive", "C:") + os.sep
 TEMP = _env("TEMP", os.path.join(LOCAL, "Temp"))
-DOWNLOADS = os.path.join(HOME, "Downloads")
-DOCUMENTS = os.path.join(HOME, "Documents")
+
+
+def _shell_folder(value_name: str, default: str) -> str:
+    """Local real de uma pasta do usuário (o Windows deixa mover Downloads/Documentos para outro disco
+    ou para o OneDrive). Lê 'User Shell Folders' no registro; se não achar, usa o padrão."""
+    if sys.platform != "win32":
+        return default
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            v, _ = winreg.QueryValueEx(k, value_name)
+        v = os.path.expandvars(v)
+        return v if v and os.path.isabs(v) else default
+    except OSError:
+        return default
+
+
+DOWNLOADS = _shell_folder("{374DE290-123F-4565-9164-39C4925E467B}", os.path.join(HOME, "Downloads"))
+DOCUMENTS = _shell_folder("Personal", os.path.join(HOME, "Documents"))
+DESKTOP = _shell_folder("Desktop", os.path.join(HOME, "Desktop"))
+PICTURES = _shell_folder("My Pictures", os.path.join(HOME, "Pictures"))
+VIDEOS = _shell_folder("My Video", os.path.join(HOME, "Videos"))
+MUSIC = _shell_folder("My Music", os.path.join(HOME, "Music"))
+USER_FOLDERS = (DOWNLOADS, DOCUMENTS, DESKTOP, PICTURES, VIDEOS, MUSIC)
 TOKENS = {"%HOME%": HOME, "%LOCAL%": LOCAL, "%ROAMING%": ROAMING, "%LOCALLOW%": LOCALLOW,
           "%PROGDATA%": PROGDATA, "%PF%": PF, "%PF86%": PF86, "%DOCS%": DOCUMENTS}
 
@@ -46,6 +69,7 @@ def L(p: str) -> str:
 HOME_L, LOCAL_L, ROAMING_L, LOCALLOW_L = L(HOME), L(LOCAL), L(ROAMING), L(LOCALLOW)
 PROGDATA_L, PF_L, PF86_L, WINDIR_L = L(PROGDATA), L(PF), L(PF86), L(WINDIR)
 DOWNLOADS_L = L(DOWNLOADS)
+USER_FOLDERS_L = {L(x) for x in USER_FOLDERS}
 TEMP_DIRS = {L(TEMP), L(os.path.join(LOCAL, "Temp")), L(os.path.join(LOCALLOW, "Temp")), L(os.path.join(WINDIR, "Temp")), L(os.path.join(LOCAL, "SquirrelTemp"))}
 WINOLD_L = L(os.path.join(SYSDRIVE, "Windows.old"))
 WINUPDATE_L = L(os.path.join(WINDIR, "SoftwareDistribution", "Download"))
@@ -508,7 +532,7 @@ def _dir_ctx_full(path: str):
     flags = 0
     if under(DOWNLOADS_L):
         flags |= FL_DL
-    if under(HOME_L) and dircat is None:
+    if (under(HOME_L) or any(under(x) for x in USER_FOLDERS_L)) and dircat is None:
         flags |= FL_USER
     if pl in TEMP_DIRS:
         flags |= FL_TEMPDIR
@@ -588,7 +612,7 @@ def scan(root: str, programs: Programs, progress=None, folder_depth: int = 5, ca
                         c_flags = flags & ~FL_TEMPDIR
                         if pl == DOWNLOADS_L:
                             c_flags |= FL_DL
-                        if pl == HOME_L:
+                        if pl == HOME_L or pl in USER_FOLDERS_L:  # inclui pastas movidas para outro disco
                             c_flags |= FL_USER
                         if nl.startswith(".") and d_l == HOME_L:
                             c_dircat = "appdata"  # pastas ocultas de ferramentas (.cache, .local, .vscode...)

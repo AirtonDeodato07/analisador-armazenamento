@@ -52,6 +52,8 @@ def main():
     ap.add_argument("--relatorio", metavar="ARQUIVO", help="gera só um HTML estático, sem servidor")
     a = ap.parse_args()
     root = os.path.abspath(a.caminho)
+    if not os.path.isdir(root):
+        sys.exit(f"Erro: o disco ou a pasta {root} não existe. Exemplos: D:\\  ou  \"C:\\Users\\Eu\\Downloads\"")
     if a.relatorio:
         static_report(root, Path(a.relatorio))
         return
