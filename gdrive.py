@@ -86,10 +86,22 @@ def desktop_folder() -> str | None:
     return None
 
 
+def mirror_folder() -> str | None:
+    """Drive em modo "espelhar": a pasta fica dentro do perfil e tudo continua guardado no computador."""
+    home = os.path.expanduser("~")
+    for name in _DRIVE_NAMES:
+        p = os.path.join(home, name)
+        if os.path.isdir(p):
+            return p
+    return None
+
+
 def desktop_status():
     p = desktop_folder()
     if not p:
-        return None
+        m = mirror_folder()
+        # em modo espelhar mover para o Drive não libera espaço: não é oferecido como destino
+        return {"path": m, "mirror": True, "total": 0, "free": 0} if m else None
     try:
         u = shutil.disk_usage(p)
         return {"path": p, "total": u.total, "free": u.free}
@@ -310,40 +322,66 @@ class DriveAPI:
                                {"name": os.path.basename(path), "parents": [parent]},
                                {"X-Upload-Content-Length": str(size)})
         loc = urllib.parse.urlsplit(headers["Location"])
-        conn = http.client.HTTPSConnection(loc.netloc, timeout=120)
         sel = loc.path + ("?" + loc.query if loc.query else "")
+        conn = [http.client.HTTPSConnection(loc.netloc, timeout=120)]
+
+        def put(body: bytes, rng: str):
+            conn[0].request("PUT", sel, body=body, headers={"Authorization": f"Bearer {self.access_token()}",
+                                                           "Content-Length": str(len(body)), "Content-Range": rng})
+            resp = conn[0].getresponse()
+            return resp.status, resp.getheader("Range"), resp.read()
+
         result = None
+        failures = 0
         try:
             with open(path, "rb") as f:
                 pos = 0
+                ask_status = False
                 while True:
                     if cancel():
                         raise Cancelled()
-                    f.seek(pos)
-                    buf = f.read(CHUNK)
-                    if not buf and pos < size:
-                        raise RuntimeError(f"O arquivo mudou durante o envio: {path}")
-                    end = pos + len(buf) - 1
-                    rng = f"bytes {pos}-{end}/{size}" if buf else f"bytes */{size}"
-                    conn.request("PUT", sel, body=buf, headers={"Authorization": f"Bearer {self.access_token()}",
-                                                                 "Content-Length": str(len(buf)), "Content-Range": rng})
-                    resp = conn.getresponse()
-                    data = resp.read()
-                    if resp.status in (200, 201):
+                    try:
+                        if ask_status:  # depois de uma falha: pergunta ao Google até onde ele guardou
+                            status, rh, data = put(b"", f"bytes */{size}")
+                            buf = b""
+                        else:
+                            f.seek(pos)
+                            buf = f.read(CHUNK)
+                            if not buf and pos < size:
+                                raise RuntimeError(f"O arquivo mudou durante o envio: {path}")
+                            rng = f"bytes {pos}-{pos + len(buf) - 1}/{size}" if buf else f"bytes */{size}"
+                            status, rh, data = put(buf, rng)
+                    except (OSError, http.client.HTTPException) as e:
+                        status, rh, data = None, None, str(e).encode()
+                    if status in (200, 201):
                         result = json.loads(data or b"{}")
                         progress(size - pos)
                         break
-                    if resp.status != 308:
-                        raise RuntimeError(f"Envio falhou ({resp.status}): {data[:200].decode(errors='ignore')}")
-                    # o Google diz até onde guardou (pode ser menos que o pedaço enviado)
-                    rh = resp.getheader("Range")  # ex.: "bytes=0-16777215"
-                    new_pos = int(rh.rsplit("-", 1)[1]) + 1 if rh else 0
-                    if new_pos <= pos and buf:
-                        raise RuntimeError("O Google Drive não aceitou o envio; tente de novo mais tarde.")
-                    progress(new_pos - pos)
-                    pos = new_pos
+                    if status == 308:
+                        # o Google diz até onde guardou (pode ser menos que o pedaço enviado)
+                        new_pos = int(rh.rsplit("-", 1)[1]) + 1 if rh else 0
+                        if new_pos <= pos and buf:
+                            status = None  # não avançou: trata como falha temporária
+                        else:
+                            progress(new_pos - pos)
+                            pos, ask_status, failures = new_pos, False, 0
+                            continue
+                    if status is not None and status not in (408, 429) and status < 500:
+                        raise RuntimeError(f"Envio falhou ({status}): {data[:200].decode(errors='ignore')}")
+                    # internet caiu, servidor ocupado ou erro temporário: espera e continua de onde parou
+                    failures += 1
+                    if failures > 6:
+                        raise RuntimeError(f"Sem conexão com o Google Drive ({data[:120].decode(errors='ignore')}). "
+                                           "Nada foi apagado; tente de novo mais tarde.")
+                    for _ in range(min(60, 2 ** failures)):
+                        if cancel():
+                            raise Cancelled()
+                        time.sleep(1)
+                    conn[0].close()
+                    conn[0] = http.client.HTTPSConnection(loc.netloc, timeout=120)
+                    ask_status = True
         finally:
-            conn.close()
+            conn[0].close()
         md5 = hashlib.md5()
         with open(path, "rb") as f:
             for buf in iter(lambda: f.read(CHUNK), b""):

@@ -824,8 +824,10 @@ function vDrive(){
   if(!d){ loadDrive(); return head('Google Drive', 'Carregando…'); }
   const dk = d.desktop, a = d.api;
   const deskCard = `<div class="card"><div class="ct"><span class="fic">${ic('manager',20)}</span><h2>Google Drive para computador</h2></div>
-    ${dk ? `<p><span class="bdg good">${ic('check',12)} Pronto</span></p><p class="sub">Encontrado em <span class="code">${esc(dk.path)}</span>. Os arquivos são copiados para <span class="code">Meu Drive\\Analisador de Armazenamento</span>, conferidos, e o aplicativo do Drive sincroniza sozinho.</p>
-      <div class="warnbox">${ic('alert',18)}<span>Se o Drive estiver em modo "espelhar arquivos", ele guarda uma cópia local e não libera espaço. Use o modo "transmitir arquivos" nas configurações do Drive.</span></div>`
+    ${dk && dk.mirror ? `<p><span class="bdg warn">${ic('alert',12)} Modo espelhar</span></p><p class="sub">Encontrado em <span class="code">${esc(dk.path)}</span>, no modo "espelhar arquivos": o Drive guarda uma cópia de tudo no computador, então mover para lá não libera espaço.</p>
+      <div class="warnbox">${ic('alert',18)}<span>Para liberar espaço, abra as preferências do Google Drive para computador › Meu Drive › <b>Transmitir arquivos</b>. Ou use a Conta Google ao lado.</span></div>`
+    : dk ? `<p><span class="bdg good">${ic('check',12)} Pronto</span></p><p class="sub">Encontrado em <span class="code">${esc(dk.path)}</span>. Os arquivos são copiados para <span class="code">Meu Drive\\Analisador de Armazenamento</span>, conferidos, e o aplicativo do Drive sincroniza sozinho.</p>
+      <div class="warnbox">${ic('alert',18)}<span>Os originais vão para a <b>Lixeira</b>, não são apagados de vez: o Drive ainda leva um tempo para subir tudo para a nuvem. Quando o ícone do Drive mostrar que terminou de sincronizar, esvazie a Lixeira para liberar o espaço.</span></div>`
     : `<p><span class="bdg">Não encontrado</span></p><p class="sub">Instale o Google Drive para computador para mover arquivos sem nenhuma configuração.</p>`}</div>`;
   let apiCard;
   if(a.connected && a.about){
@@ -850,7 +852,7 @@ function vDrive(){
   }
   const jobs = d.jobs.length ? d.jobs.map(j => { const p = j.total ? Math.min(100, j.done/j.total*100) : 0, active = j.status === 'na fila' || j.status === 'enviando';
     return `<div class="job"><div class="jh"><b>${j.target==='desktop'?'Drive para computador':'Conta Google'}</b><span class="bdg ${j.status.startsWith('concluído com')?'warn':j.status==='concluído'?'good':j.status==='cancelado'?'':'warn'}">${esc(j.status)}</span>
-      <span class="sub">${j.created} · ${fmtS(j.done)} de ${fmtS(j.total)}${j.freed ? ' · ' + fmtS(j.freed) + ' liberados' : ''}</span><span style="flex:1"></span>
+      <span class="sub">${j.created} · ${fmtS(j.done)} de ${fmtS(j.total)}${j.freed ? ' · ' + fmtS(j.freed) + ' liberados' : ''}${j.recycled ? ' · ' + fmtS(j.recycled) + ' na Lixeira (esvazie depois que o Drive sincronizar)' : ''}</span><span style="flex:1"></span>
       ${active ? `<button class="tbtn fill" data-act="jobcancel" data-id="${j.id}">Cancelar</button>` : ''}</div>
       <div class="meter" style="margin:0"><b style="width:${p}%"></b></div>
       <ul>${j.items.slice(0, 8).map(it => `<li><span ${tip(esc(it.path))}>${esc(base(it.path))}</span><span>${esc(it.status)}${it.error ? ' · ' + esc(it.error) : ''}</span></li>`).join('')}${j.items.length > 8 ? `<li><span>+ ${j.items.length-8} itens</span></li>` : ''}</ul></div>`; }).join('')
@@ -945,7 +947,7 @@ function removeFromData(paths){
 }
 function sendToDrive(items){
   const d = S.drive;
-  const desk = d?.desktop, apiOk = d?.api?.connected;
+  const desk = d?.desktop && !d.desktop.mirror ? d.desktop : null, apiOk = d?.api?.connected;
   if(!desk && !apiOk){
     openModal(`<h2>Conecte o Google Drive primeiro</h2><p class="sub">Instale o Google Drive para computador ou conecte sua conta na tela Google Drive.</p>
       <div class="mact"><button class="tbtn fill" data-act="close">Fechar</button><button class="tbtn white" data-act="view" data-v="drive">Ir para Google Drive</button></div>`); return;
@@ -953,9 +955,9 @@ function sendToDrive(items){
   const tot = items.reduce((a,i) => a+(i.size||0), 0);
   PENDING = {kind:'drive', items};
   openModal(`<h2>Mover para o Google Drive</h2><p>${num(items.length)} ${items.length===1?'item':'itens'} · <b>${fmt(tot)}</b></p>${listItems(items)}
-    ${desk ? `<label class="opt"><input type="radio" name="dtarget" value="desktop" checked><span><b>Drive para computador</b><br><span class="sub">Copia para ${esc(desk.path)}\\Analisador de Armazenamento</span></span></label>` : ''}
-    ${apiOk ? `<label class="opt"><input type="radio" name="dtarget" value="api" ${desk?'':'checked'}><span><b>Conta Google</b> (${esc(d.api.about?.email||'')})<br><span class="sub">Envia direto pela internet, com conferência MD5</span></span></label>` : ''}
-    <label class="opt"><input type="checkbox" id="dremove" checked><span><b>Apagar do computador depois que a cópia for conferida</b><br><span class="sub">É isso que libera espaço. Se desmarcar, só faz um backup.</span></span></label>
+    ${desk ? `<label class="opt"><input type="radio" name="dtarget" value="desktop" checked><span><b>Drive para computador</b><br><span class="sub">Copia para ${esc(desk.path)}\\Analisador de Armazenamento. O original vai para a Lixeira até o Drive sincronizar.</span></span></label>` : ''}
+    ${apiOk ? `<label class="opt"><input type="radio" name="dtarget" value="api" ${desk?'':'checked'}><span><b>Conta Google</b> (${esc(d.api.about?.email||'')})<br><span class="sub">Envia direto pela internet, com conferência MD5; o original é apagado de vez</span></span></label>` : ''}
+    <label class="opt"><input type="checkbox" id="dremove" checked><span><b>Tirar do computador depois que a cópia for conferida</b><br><span class="sub">É isso que libera espaço. Se desmarcar, só faz um backup.</span></span></label>
     <div class="mact"><button class="tbtn fill" data-act="close">Cancelar</button><button class="tbtn acc" data-act="confirm">${ic('cloud',16)} Enviar</button></div>`);
 }
 async function startDrive(items){

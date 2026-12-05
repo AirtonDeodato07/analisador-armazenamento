@@ -203,9 +203,25 @@ def delete_permanent(path: str):
             os.remove(path)
 
 
-def delete_sent(src: str, sent: list[str]):
+def delete_sent(src: str, sent: list[str], recycle: bool = False):
     """Apaga só os arquivos que foram enviados e conferidos; depois remove as pastas que ficaram vazias.
-    Arquivos novos criados durante o envio, ou que não foram enviados, ficam onde estão."""
+    Arquivos novos criados durante o envio, ou que não foram enviados, ficam onde estão.
+    Com recycle=True vão para a Lixeira (dá para recuperar se a sincronização do Drive falhar)."""
+    if recycle and sys.platform == "win32":
+        if os.path.isdir(src) and not _is_link(src):
+            try:
+                now = set(map(os.path.normcase, gdrive.list_files(src)[0]))
+            except OSError:
+                now = None
+            if now is not None and now <= set(map(os.path.normcase, sent)):
+                to_recycle_bin(src)  # tudo foi enviado: a pasta inteira vai para a Lixeira, fácil de restaurar
+                return
+            for i in range(0, len(sent), 200):
+                to_recycle_bin("\0".join(sent[i:i + 200]))
+        else:
+            to_recycle_bin(src)
+            return
+        sent = []
     for f in sent:
         try:
             os.remove(f)
@@ -448,12 +464,18 @@ class App:
                         sent = self.drive.upload(it["path"], progress, cancel)
                     if job["remove"]:
                         before = it["size"]
-                        delete_sent(it["path"], sent)
+                        # Drive para computador: o app do Drive ainda vai subir para a nuvem depois, então o
+                        # original vai para a Lixeira (se a sincronização falhar, dá para restaurar)
+                        recycle = job["target"] == "desktop"
+                        delete_sent(it["path"], sent, recycle=recycle)
                         left = path_size(it["path"]) if os.path.lexists(it["path"]) else 0
                         freed = max(0, before - left)
                         self.forget(it["path"], freed)
-                        job["freed"] += freed
-                        self._add_freed(freed)
+                        if recycle:
+                            job["recycled"] = job.get("recycled", 0) + freed
+                        else:
+                            job["freed"] += freed
+                            self._add_freed(freed)
                         if left:
                             it["error"] = "alguns arquivos ficaram no computador (em uso, novos ou atalhos)"
                     it["status"] = "concluído"

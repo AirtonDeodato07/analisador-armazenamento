@@ -104,11 +104,11 @@ Marque itens em qualquer tela e use a barra de baixo: **Mostrar**, **Mover para 
 - **Nunca apaga:** raízes de disco; a pasta do Windows e **tudo dentro dela**; as pastas Program Files, ProgramData, AppData, Temp e suas pastas pessoais (Documentos, Downloads, Desktop, Imagens…) **em si** (o que está dentro delas pode ser apagado item por item); `pagefile.sys`/`hiberfil.sys`; a Lixeira; e a pasta do próprio analisador.
 - Arquivos em uso são pulados.
 - "Revisar" vai para a Lixeira do Windows (dá para recuperar); só "Seguro" e "Apagar de vez" apagam direto.
-- No envio para o Drive, só são apagados os arquivos que foram copiados e conferidos (tamanho no Drive para computador; MD5 e tamanho pela conta Google). Atalhos de pasta não são seguidos, e arquivos criados durante o envio ficam no computador.
+- No envio para o Drive, só saem do computador os arquivos que foram copiados e conferidos (tamanho no Drive para computador; MD5 e tamanho pela conta Google). Atalhos de pasta não são seguidos, e arquivos criados durante o envio ficam no computador.
 
 ## Google Drive
 
-**Drive para computador (sem configurar nada):** se existir `G:\Meu Drive` (ou outra letra), os arquivos são copiados para `Meu Drive\Analisador de Armazenamento` e o aplicativo do Drive sincroniza. Use o modo **"transmitir arquivos"**; no modo "espelhar" o Drive guarda uma cópia local e não libera espaço.
+**Drive para computador (sem configurar nada):** se existir `G:\Meu Drive` (ou outra letra), os arquivos são copiados para `Meu Drive\Analisador de Armazenamento` e o aplicativo do Drive sincroniza. Os originais vão para a **Lixeira** (o Drive ainda leva um tempo para subir tudo para a nuvem): quando ele terminar de sincronizar, esvazie a Lixeira. Use o modo **"transmitir arquivos"**; no modo "espelhar" o Drive guarda uma cópia local e não libera espaço, e o painel avisa.
 
 **Conta Google pela internet (opcional):**
 

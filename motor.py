@@ -911,8 +911,10 @@ def build_suggestions(r, programs: Programs, dups, root_sizes):
             # só os 400 maiores itens são listados e apagados: o total mostrado é o deles
             listed = sum(x[1] for x in s["items"])
             if listed < s["total"]:
-                s["total_all"] = s["total"]
+                s["total_all"], s["count_all"] = s["total"], s["count"]
                 s["total"] = listed
+                jd = r["junk_dirs"]
+                s["count"] = sum(jd.get((s["id"], x[0]), (0, 1))[1] if x[2] else 1 for x in s["items"])
         if s["total"] > 0 or s["items"]:
             out.append(s)
     order = {"seguro": 0, "revisar": 1, "sistema": 2}
